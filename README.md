@@ -20,11 +20,14 @@ npx serve public
 
 ## What's in the game
 
-- **Living room** — blue bench with cushions, potted olive tree, amphora, bougainvillea, evil-eye charm, meander (Greek key) band.
-- **Kitchen** — blue-and-white checker floor, tiled backsplash, lemons on the counter, basil on the window sill, food and water bowls.
-- **Bedroom** — whitewashed bed with an Aegean-blue headboard, evil eye above it, reading chair, moon lamp and framed illustrations.
-- **Ash** — always named Ash. Click him for a fuss; he gets hungry, thirsty, bored, sleepy and scruffy.
-- **Danai** — walks around on her own: she wipes counters, fills the blue watering can at the sink, waters the olive tree and basil, sweeps by the blue door with a broom, fluffs cushions, reads, stretches, and comes over to pet or brush Ash. When you feed, water, treat, brush, tuck in, read a story or watch the window, she walks over and does it with you.
+- **Living room** — blue bench with cushions, potted olive tree, amphora, bougainvillea, evil-eye charms (a basket of mati charms once bought), a framed photo of Ash on the wall, meander (Greek key) band.
+- **Kitchen** — blue-and-white checker floor, tiled backsplash, lemons on the counter, a plate of cupcakes, basil on the window sill, food and water bowls.
+- **Bedroom** — whitewashed bed with an Aegean-blue headboard, evil eye above it, reading chair, moon lamp, framed illustrations, and Danai's gaming PC corner (desk, glowing reticle neon, RGB tower, Valorant poster). Tap the gaming corner to play **Valorant Match** — a tactical memory game with six pairs: spike, crosshair, smoke, flash, operator and defuse kit.
+- **Bathroom** — Aegean checker tiles, marble washstand, bubble bath, litter tray, plants and a shelf of toiletries.
+- **Ash** — always named Ash. Click him for a fuss; he gets hungry, thirsty, bored, sleepy and scruffy. He pads around at a steady walking pace, pauses, and hops onto the furniture (including Danai's desk while she games).
+- **Danai** — walks around on her own: she wipes counters, fills the blue watering can at the sink, waters the olive tree and basil, sweeps and mops by the blue door, fluffs cushions, cooks and serves dinner, answers her phone, takes a shower or a trip to the bathroom, reads, stretches, and comes over to pet or brush Ash. When you feed, water, treat, brush, tuck in, read a story or watch the window, she walks over and does it with you.
+- **Danny the visitor** — on day 1 a friendly neighbour, Danny, rings the doorbell, comes in for a chat and leaves a gift: a blue evil-eye **mati charm**. Tap the room to set it down, and move it again whenever you like from the dock.
+- **Pause & restart** — the clock and Ash's needs can be paused at any time; restarting asks for confirmation first. Care needs show gentle alerts as they run low.
 - **Danai lives her own life** — when nothing is asked of her she finishes a chore and wanders off through the blue door to another room to wipe, water, sweep, read, stretch or potter about there; the view swaps rooms with her and the camera always follows her around the flat. Tapping a room tab still takes her (and the camera) there straight away.
 - **Ash uses the furniture** — sofa cuddles happen on the sofa, window-watching happens up on the perch, naps and bedtime stories happen on the bed with Danai reading beside it, and the reading chair and cat tree are climbable.
 - **Clickable furniture in 3D** — sofa (snuggle), bed / daybed (nap), window perch (watch the world), reading chair, cat tree (climb and swat the pom-pom), vinyl player (spins and plays a tune), water fountain (toggle the jet), treat jar, lamps and fairy lights (toggle), olive tree and fiddle-leaf fig. New furniture bought in the market is placed in the room and becomes clickable straight away.

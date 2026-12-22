@@ -103,6 +103,15 @@ function livingRoom() {
   <g fill="#8a9d5c"><ellipse cx="692" cy="282" rx="20" ry="13"/><ellipse cx="736" cy="268" rx="20" ry="13"/><ellipse cx="718" cy="248" rx="18" ry="11"/></g>
   <g fill="#3f4a2a"><circle cx="688" cy="306" r="4"/><circle cx="710" cy="286" r="4"/><circle cx="740" cy="304" r="4"/><circle cx="726" cy="262" r="3.5"/></g>
 
+  <!-- framed photo of Ash on the wall beside the evil eye -->
+  <g>
+    <rect x="320" y="106" width="122" height="122" rx="6" fill="#8a5a36"/>
+    <rect x="326" y="112" width="110" height="110" rx="4" fill="#cfa25b"/>
+    <rect x="330" y="116" width="102" height="102" rx="3" fill="#f8f4ea"/>
+    <image href="img/ash-wall.webp" x="335" y="121" width="92" height="92" preserveAspectRatio="xMidYMid slice"/>
+    <rect x="366" y="232" width="30" height="9" rx="3" fill="#cfa25b"/>
+  </g>
+
   <!-- golden-hour sunbeam from the window -->
   <path d="M106 208 L250 208 L560 460 L220 460 Z" fill="#ffe7b0" opacity=".16"/>`;
 }
@@ -164,6 +173,17 @@ function kitchenRoom() {
   <g fill="#f4c675"><circle cx="212" cy="324" r="4.5"/><circle cx="318" cy="324" r="4.5"/><circle cx="424" cy="324" r="4.5"/><circle cx="530" cy="324" r="4.5"/><circle cx="636" cy="324" r="4.5"/></g>
   <rect x="122" y="350" width="556" height="12" fill="#1c5a88"/>
   <rect x="110" y="274" width="580" height="20" rx="5" fill="#fbf5e8"/>
+  <!-- cupcake stand on the counter -->
+  <g>
+    <ellipse cx="598" cy="273" rx="30" ry="5" fill="#d8c7a8"/>
+    <rect x="593" y="262" width="10" height="11" fill="#e8dcc0"/>
+    <ellipse cx="598" cy="262" rx="26" ry="5.5" fill="#f8f4ea" stroke="#d8c7a8" stroke-width="1.6"/>
+    <path d="M586 257 h12 l-2 6 h-8 z" fill="#c8663f"/><ellipse cx="592" cy="252" rx="8" ry="5" fill="#f6ecd9"/>
+    <path d="M604 257 h12 l-2 6 h-8 z" fill="#c8663f"/><ellipse cx="610" cy="252" rx="8" ry="5" fill="#e8a48b"/>
+    <path d="M595 249 h12 l-2 6 h-8 z" fill="#c8663f"/><ellipse cx="601" cy="244" rx="8" ry="5" fill="#9cc4e0"/>
+    <circle cx="601" cy="239" r="2.4" fill="#a04a2e"/>
+    <circle cx="592" cy="248" r="1.8" fill="#a04a2e"/><circle cx="610" cy="248" r="1.8" fill="#a04a2e"/>
+  </g>
   <rect x="110" y="288" width="580" height="7" rx="3" fill="#d8c7a8"/>
   <rect x="350" y="266" width="120" height="16" rx="7" fill="#cfe3ea"/>
   <rect x="358" y="269" width="104" height="6" rx="3" fill="#9fc3d0"/>
@@ -268,7 +288,46 @@ function bedroomRoom() {
   <path d="M632 326 L664 326 L657 300 L639 300 Z" fill="#f4c675"/>
   <rect x="614" y="350" width="24" height="6" rx="2" fill="#c8663f"/>
   <rect x="612" y="344" width="22" height="6" rx="2" fill="#93a35e"/>
-  <rect x="617" y="338" width="18" height="6" rx="2" fill="#fbf5e8"/>`;
+  <rect x="617" y="338" width="18" height="6" rx="2" fill="#fbf5e8"/>
+
+  <!-- Danai's gaming corner: tactical poster, desk, monitor, RGB tower and chair -->
+  <g>
+    <rect x="696" y="62" width="84" height="100" rx="4" fill="#1d2733"/>
+    <rect x="702" y="68" width="72" height="88" rx="2" fill="#b93a2e"/>
+    <circle cx="738" cy="104" r="20" fill="none" stroke="#f8f4ea" stroke-width="2.6"/>
+    <path d="M738 76 V88 M738 120 V132 M710 104 H722 M754 104 H766" stroke="#f8f4ea" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M724 94 L738 122 L752 94" fill="none" stroke="#fffaf0" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="738" y="150" text-anchor="middle" font-family="Georgia, serif" font-size="8.5" font-weight="700" letter-spacing="1.2" fill="#f8f4ea">VALORANT</text>
+
+    <rect x="682" y="298" width="118" height="12" rx="4" fill="#8a5a36"/>
+    <rect x="688" y="310" width="11" height="76" rx="3" fill="#6f4a2c"/>
+    <rect x="784" y="310" width="11" height="76" rx="3" fill="#6f4a2c"/>
+    <rect x="700" y="292" width="42" height="6" rx="2" fill="#f8f4ea"/>
+    <rect x="748" y="292" width="12" height="6" rx="3" fill="#f8f4ea"/>
+
+    <!-- monitor with a tactical crosshair screen -->
+    <rect x="708" y="220" width="84" height="54" rx="5" fill="#1d2733"/>
+    <rect x="714" y="226" width="72" height="42" rx="3" fill="#22344a"/>
+    <circle cx="750" cy="247" r="12" fill="none" stroke="#f8f4ea" stroke-width="2.4"/>
+    <path d="M750 230 V240 M750 254 V264 M733 247 H743 M757 247 H767" stroke="#d9573a" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M742 240 L750 256 L758 240" fill="none" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="742" y="274" width="16" height="12" fill="#3a2a20"/>
+    <rect x="724" y="286" width="52" height="7" rx="3" fill="#3a2a20"/>
+
+    <!-- RGB tower glowing beside the desk -->
+    <rect x="766" y="312" width="28" height="60" rx="4" fill="#1d2733" stroke="#9cc4e0" stroke-width="2"/>
+    <circle cx="780" cy="326" r="7" fill="none" stroke="#4f93c8" stroke-width="3"/>
+    <circle cx="780" cy="326" r="2.4" fill="#efb05e"/>
+    <path d="M773 344 V362 M780 344 V362 M787 344 V362" stroke="#2f7dbb" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="772" cy="316" r="1.8" fill="#d9573a"/>
+
+    <!-- gaming chair in front of the desk -->
+    <rect x="658" y="316" width="30" height="52" rx="11" fill="#2f7dbb"/>
+    <rect x="662" y="322" width="22" height="34" rx="8" fill="#4f93c8"/>
+    <rect x="652" y="352" width="42" height="16" rx="7" fill="#1f6fb0"/>
+    <rect x="668" y="368" width="10" height="20" rx="3" fill="#3a2a20"/>
+    <path d="M654 392 H694 M670 388 L656 396 M678 388 L692 396" fill="none" stroke="#3a2a20" stroke-width="5" stroke-linecap="round"/>
+  </g>`;
 }
 
 function bathroomRoom() {
@@ -352,6 +411,7 @@ export const ROOM2D_ANCHORS = {
   bedroom: [
     { action: 'nap', label: 'Tuck in for a nap', icon: 'moon', x: 49, y: 68 },
     { action: 'story', label: 'Bedtime story', icon: 'cloud', x: 50, y: 89 },
+    { action: 'gaming', label: "Danai's gaming corner", icon: 'sparkle', x: 80, y: 58 },
   ],
   bathroom: [
     { action: 'wash', label: 'Bubble bath for Ash', icon: 'drop', x: 56, y: 67 },

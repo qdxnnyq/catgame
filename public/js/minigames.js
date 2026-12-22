@@ -1,6 +1,6 @@
 /* =========================================================
-   Danai's Cat House — mini-games
-   Exports: startScoopGame, startBathGame, closeMiniGame
+   Danai's Cat House — mini-games (litter scoop, bubble bath, Valorant Match)
+   Exports: startScoopGame, startBathGame, startKittyMatchGame (Valorant Match), closeMiniGame
    Self-contained apart from one local import: the game's official Ash
    illustration, catSvg() from ./art.js, used by the bubble-bath scene.
    No network, no audio.
@@ -112,12 +112,12 @@ function teardown(game) {
 /* ---------------- 1. Scoop the litter tray ---------------- */
 
 const CLUMP_SVG = `<svg viewBox="0 0 64 48" focusable="false" aria-hidden="true">
-  <ellipse cx="32" cy="41" rx="22" ry="5.5" fill="rgba(58,36,22,0.25)"/>
-  <path d="M10 35 Q5 25 15 20 Q17 10 29 12 Q37 4 46 12 Q58 13 54 25 Q61 33 49 38 Q37 45 24 40 Q14 42 10 35 Z" fill="#8d6b4c" stroke="#5c4330" stroke-width="2.6" stroke-linejoin="round"/>
-  <path d="M19 25 Q23 19 30 21" fill="none" stroke="#b69572" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="38" cy="26" r="4.2" fill="#6b4f39"/>
-  <circle cx="45" cy="34" r="2.8" fill="#6b4f39"/>
-  <circle cx="26" cy="34" r="2.2" fill="#6b4f39"/>
+  <ellipse cx="32" cy="41" rx="22" ry="5.5" fill="rgba(90,47,74,0.22)"/>
+  <path d="M10 35 Q5 25 15 20 Q17 10 29 12 Q37 4 46 12 Q58 13 54 25 Q61 33 49 38 Q37 45 24 40 Q14 42 10 35 Z" fill="#b9ad9c" stroke="#6a5a66" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M19 25 Q23 19 30 21" fill="none" stroke="#e2d3c4" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="38" cy="26" r="4.2" fill="#7a6a66"/>
+  <circle cx="45" cy="34" r="2.8" fill="#7a6a66"/>
+  <circle cx="26" cy="34" r="2.2" fill="#7a6a66"/>
 </svg>`;
 
 // Scoop-the-litter economy: every round starts with 8 scoops; each clump found adds 3 more.
@@ -341,44 +341,44 @@ function bathSvg() {
   return `<svg class="mg-bath-art" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="mgWall" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f9eedf"/><stop offset="1" stop-color="#ecd6bd"/>
+      <stop offset="0" stop-color="#f8f4ea"/><stop offset="1" stop-color="#efe8da"/>
     </linearGradient>
     <linearGradient id="mgTubFront" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/><stop offset="0.62" stop-color="#e9f1f6"/><stop offset="1" stop-color="#c6d9e5"/>
+      <stop offset="0" stop-color="#ffffff"/><stop offset="0.62" stop-color="#f8f4ea"/><stop offset="1" stop-color="#cfe4f2"/>
     </linearGradient>
     <linearGradient id="mgWater" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d4f0f7"/><stop offset="1" stop-color="#8fc8dc"/>
+      <stop offset="0" stop-color="#e6f6ff"/><stop offset="1" stop-color="#a9dcff"/>
     </linearGradient>
     <linearGradient id="mgTubBand" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#bfe0ec"/><stop offset="1" stop-color="#8fc0d6"/>
+      <stop offset="0" stop-color="#9cc4e0"/><stop offset="1" stop-color="#1f6fb0"/>
     </linearGradient>
   </defs>
 
-  <!-- tiled bathroom wall -->
+  <!-- blue-and-white tiled bathroom wall -->
   <rect width="400" height="320" fill="url(#mgWall)"/>
-  <g stroke="#d8bda0" stroke-width="1.4" opacity="0.6" fill="none">
+  <g stroke="#cfe4f2" stroke-width="1.4" opacity="0.7" fill="none">
     <path d="M0 44 H400 M0 88 H400 M0 132 H400 M0 176 H400"/>
     <path d="M50 0 V176 M100 0 V176 M150 0 V176 M200 0 V176 M250 0 V176 M300 0 V176 M350 0 V176 M25 44 V88 M75 44 V88 M125 44 V88 M175 44 V88 M225 44 V88 M275 44 V88 M325 44 V88 M375 44 V88"/>
   </g>
   <!-- floor + bath mat -->
-  <rect y="284" width="400" height="36" fill="#d8b591"/>
-  <rect y="284" width="400" height="5" fill="#bd9773"/>
-  <ellipse cx="200" cy="302" rx="128" ry="10" fill="#b7d2e0" opacity="0.9"/>
+  <rect y="284" width="400" height="36" fill="#9cc4e0"/>
+  <rect y="284" width="400" height="5" fill="#4f93c8"/>
+  <ellipse cx="200" cy="302" rx="128" ry="10" fill="#e8a48b" opacity="0.9"/>
 
   <!-- shampoo bottle on the floor -->
   <g>
-    <rect x="346" y="242" width="26" height="44" rx="8" fill="#79adc8"/>
-    <rect x="354" y="229" width="10" height="17" rx="4" fill="#3f7f9f"/>
-    <rect x="350" y="257" width="18" height="14" rx="4" fill="#eaf6fb" opacity="0.9"/>
-    <circle cx="359" cy="266" r="3.6" fill="#f3c15e"/>
+    <rect x="346" y="242" width="26" height="44" rx="8" fill="#1f6fb0"/>
+    <rect x="354" y="229" width="10" height="17" rx="4" fill="#c8643f"/>
+    <rect x="350" y="257" width="18" height="14" rx="4" fill="#f8f4ea" opacity="0.9"/>
+    <circle cx="359" cy="266" r="3.6" fill="#f0cc45"/>
   </g>
 
   <!-- tub feet -->
-  <path d="M104 268 Q100 288 116 290 L132 290 Q136 280 134 268 Z" fill="#d9a54f" stroke="#a97a30" stroke-width="2.4" stroke-linejoin="round"/>
-  <path d="M296 268 Q300 288 284 290 L268 290 Q264 280 266 268 Z" fill="#d9a54f" stroke="#a97a30" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M104 268 Q100 288 116 290 L132 290 Q136 280 134 268 Z" fill="#f0cc45" stroke="#e0b84e" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M296 268 Q300 288 284 290 L268 290 Q264 280 266 268 Z" fill="#f0cc45" stroke="#e0b84e" stroke-width="2.4" stroke-linejoin="round"/>
 
   <!-- tub inside (back rim + water) -->
-  <ellipse cx="200" cy="200" rx="140" ry="26" fill="#f3f9fc" stroke="#8fb0c4" stroke-width="3"/>
+  <ellipse cx="200" cy="200" rx="140" ry="26" fill="#f8f4ea" stroke="#1f6fb0" stroke-width="3"/>
   <ellipse cx="200" cy="204" rx="124" ry="17" fill="url(#mgWater)"/>
   <path d="M96 204 Q132 196 168 204 T240 204 T304 204" fill="none" stroke="#ffffff" stroke-width="2.4" opacity="0.65" stroke-linecap="round"/>
 
@@ -392,17 +392,17 @@ function bathSvg() {
     <circle cx="72" cy="204" r="7" fill="#ffffff" opacity="0.8"/>
   </g>
 
-  <!-- ===== Ash the cinnamon tabby: the real Ash from art.js, sitting in the tub ===== -->
+  <!-- ===== Ash, the fluffy grey cat from art.js, sitting in the tub ===== -->
   ${bathAshSvg()}
 
   <!-- front rim of the tub (drawn after Ash, so it hides his lower half) -->
-  <path d="M60 200 A140 26 0 0 0 340 200 L333 252 Q326 276 292 278 L108 278 Q74 276 67 252 Z" fill="url(#mgTubFront)" stroke="#8fb0c4" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M60 200 A140 26 0 0 0 340 200" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.75" stroke-linecap="round"/>
-  <path d="M62 206 A140 26 0 0 0 338 206" fill="none" stroke="#8fb0c4" stroke-width="2.4"/>
-  <!-- painted blue band on the tub -->
+  <path d="M60 200 A140 26 0 0 0 340 200 L333 252 Q326 276 292 278 L108 278 Q74 276 67 252 Z" fill="url(#mgTubFront)" stroke="#1f6fb0" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M60 200 A140 26 0 0 0 340 200" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.85" stroke-linecap="round"/>
+  <path d="M62 206 A140 26 0 0 0 338 206" fill="none" stroke="#1f6fb0" stroke-width="2.4"/>
+  <!-- painted Aegean band on the tub -->
   <path d="M72 236 Q200 258 328 236 L326 246 Q200 268 74 246 Z" fill="url(#mgTubBand)" opacity="0.92"/>
-  <ellipse cx="200" cy="262" rx="14" ry="5.5" fill="none" stroke="#6f9db6" stroke-width="2.4"/>
-  <g fill="#f3c15e" opacity="0.95">
+  <ellipse cx="200" cy="262" rx="14" ry="5.5" fill="none" stroke="#c8643f" stroke-width="2.4"/>
+  <g fill="#f0cc45" opacity="0.95">
     <circle cx="104" cy="243" r="3"/><circle cx="296" cy="243" r="3"/>
   </g>
 
@@ -455,7 +455,7 @@ function bathSvg() {
   </g>
 
   <!-- rinse sparkles: five stars orbiting the new head (head spans scene x≈122..278, y≈45..187) -->
-  <g class="mg-bath-sparkles" fill="#ffe9a8" aria-hidden="true">
+  <g class="mg-bath-sparkles" fill="#9cc4e0" aria-hidden="true">
     <!-- above-left of the left ear -->
     <path d="M100 31 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5 z"/>
     <!-- right of the head -->
@@ -784,6 +784,301 @@ export function startBathGame({ dirt = 'medium', look = null, onFinish } = {}) {
   rafId = requestAnimationFrame((now) => { lastFrame = now; frame(now); });
   mountGame(game);
 }
+
+/* ---------------- 4. Valorant Match (memory pairs on Danai's gaming PC) ---------------- */
+
+// Eight tactical card faces: real Valorant kit — two rifles, a sniper, the Spike, a defuse kit
+// and three agent abilities. Drawn as flat 64×64 sticker tiles in Valorant's navy / red / cream
+// palette (plus each agent's own colour), with the name printed under the art on the card.
+const VAL = { navy: '#101c28', red: '#ff4655', cream: '#ece8e1', teal: '#3dd6c6', sky: '#5fb0e8', jett: '#9be7f2', fire: '#ff9a4d', gold: '#ffd166' };
+
+const MATCH_KINDS = [
+  { id: 'vandal', label: 'Vandal', sub: 'Rifle', accent: VAL.red, svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="58" height="58" rx="12" fill="${VAL.navy}" stroke="${VAL.red}" stroke-width="2.4"/>
+    <path d="M48 28 L58 26" stroke="${VAL.cream}" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M47 23.6 L55 22" stroke="${VAL.cream}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M13 29 L46 26 L46.6 32.4 L31 34.6 L14.5 34 Z" fill="${VAL.cream}"/>
+    <path d="M13 29 L6 34 L7.6 39 L14.5 34 Z" fill="${VAL.cream}"/>
+    <path d="M21 34 L20 45 L25.4 45 L27 34.6 Z" fill="${VAL.cream}"/>
+    <path d="M30 34.4 Q28 43 35 47.6 L40 46.4 Q34.4 41.6 36.4 33.8 Z" fill="${VAL.cream}"/>
+    <path d="M37.6 27.6 L45.6 26.8" stroke="${VAL.red}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M20 26.4 L24 26 Z" fill="${VAL.cream}"/>
+  </svg>` },
+  { id: 'phantom', label: 'Phantom', sub: 'Rifle', accent: VAL.teal, svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="58" height="58" rx="12" fill="${VAL.navy}" stroke="${VAL.teal}" stroke-width="2.4"/>
+    <rect x="42" y="24" width="16" height="8.4" rx="3.6" fill="${VAL.cream}"/>
+    <path d="M36 27.4 L44 27.4" stroke="${VAL.cream}" stroke-width="4"/>
+    <path d="M12 29 L39 27.4 L39.6 33.4 L26 35 L13.4 34 Z" fill="${VAL.cream}"/>
+    <path d="M12 29 L6 33.4 L7.4 38 L13.4 34 Z" fill="${VAL.cream}"/>
+    <path d="M20 34.6 L19.4 44 L24.4 44 L25.4 34.8 Z" fill="${VAL.cream}"/>
+    <path d="M28 34.8 L27 45 L32 45 L33 34.6 Z" fill="${VAL.cream}"/>
+    <path d="M33.6 29.6 L38.6 29.2" stroke="${VAL.red}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M18 26.6 H30" stroke="${VAL.teal}" stroke-width="2" stroke-linecap="round"/>
+  </svg>` },
+  { id: 'operator', label: 'Operator', sub: 'Sniper', accent: VAL.red, svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="58" height="58" rx="12" fill="${VAL.navy}" stroke="${VAL.red}" stroke-width="2.4"/>
+    <path d="M14 36 L56 22" stroke="${VAL.cream}" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M12 34 L27 30 L32 35 L40 32.6 L41 36 L30 39.4 L24 37.6 L13 39 Z" fill="${VAL.cream}"/>
+    <path d="M13 39 L8 42 L9 46.6 L20 42 Z" fill="${VAL.cream}"/>
+    <path d="M24 38 L23 46 L28 46 L29 38.4 Z" fill="${VAL.cream}"/>
+    <rect x="25" y="20.4" width="17" height="6.6" rx="3.3" fill="#7c8b9a" stroke="${VAL.cream}" stroke-width="1.6" transform="rotate(-15 33 24)"/>
+    <circle cx="41.4" cy="21" r="2.4" fill="${VAL.red}"/>
+    <path d="M33 40 L35 51 M36 39.6 L39 51" stroke="${VAL.cream}" stroke-width="2" stroke-linecap="round"/>
+  </svg>` },
+  { id: 'spike', label: 'Spike', sub: 'The bomb', accent: VAL.red, svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="58" height="58" rx="12" fill="${VAL.navy}" stroke="${VAL.red}" stroke-width="2.4"/>
+    <path d="M26 8.6 L24 4.6 M38 8.6 L40 4.6" stroke="${VAL.cream}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M32 7 L45 14 L45 29 L38 41 L26 41 L19 29 L19 14 Z" fill="${VAL.red}" stroke="${VAL.cream}" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M32 13 L39 17.4 L39 27.4 L35 35 L29 35 L25 27.4 L25 17.4 Z" fill="${VAL.navy}"/>
+    <circle cx="32" cy="25" r="5" fill="${VAL.gold}"/>
+    <circle cx="32" cy="25" r="2.2" fill="#fff6d8"/>
+    <path d="M19 20 H14.6 M45 20 H49.4" stroke="${VAL.red}" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M27 41 L23.4 51 M37 41 L40.6 51 M32 41 V52" stroke="${VAL.cream}" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="23" cy="52" r="2.6" fill="${VAL.red}" stroke="${VAL.cream}" stroke-width="1.4"/>
+    <circle cx="41" cy="52" r="2.6" fill="${VAL.red}" stroke="${VAL.cream}" stroke-width="1.4"/>
+  </svg>` },
+  { id: 'defuse', label: 'Defuse', sub: 'Kit', accent: VAL.teal, svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="58" height="58" rx="12" fill="${VAL.navy}" stroke="${VAL.teal}" stroke-width="2.4"/>
+    <rect x="13" y="11" width="38" height="23" rx="6" fill="#1d2f3d" stroke="${VAL.cream}" stroke-width="2.2"/>
+    <rect x="18.4" y="16" width="27.2" height="13" rx="2.6" fill="${VAL.teal}"/>
+    <path d="M22 23 H25.4 L27.6 19.6 L30.6 26 L33.4 22 L36 23 H42" fill="none" stroke="${VAL.navy}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="46" cy="12.4" r="2.4" fill="${VAL.red}"/>
+    <path d="M23 38.6 L30.4 46 L27 51 M41 38.6 L33.6 46 L37 51" fill="none" stroke="${VAL.cream}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M26 50.6 L23 56 M38 50.6 L41 56" stroke="${VAL.red}" stroke-width="4.4" stroke-linecap="round"/>
+    <circle cx="32" cy="45.6" r="2.6" fill="${VAL.cream}"/>
+  </svg>` },
+  { id: 'jett', label: 'Jett', sub: 'Cloudburst', accent: VAL.jett, svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="58" height="58" rx="12" fill="${VAL.navy}" stroke="${VAL.jett}" stroke-width="2.4"/>
+    <g fill="#dff6fb">
+      <circle cx="24" cy="20" r="7.6"/><circle cx="34.6" cy="17.4" r="9"/><circle cx="43.4" cy="22.6" r="6.8"/>
+      <rect x="18" y="20" width="31" height="8" rx="4"/>
+    </g>
+    <path d="M15 22.4 q9 3.6 20 1.4 M47 24.6 q3.6 -1 4.8 -3.6" fill="none" stroke="#7fd9ea" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M32 35 L40 43.6 L32 56 L24 43.6 Z" fill="${VAL.cream}"/>
+    <path d="M32 36 V55" stroke="${VAL.jett}" stroke-width="1.8"/>
+    <circle cx="32" cy="35.4" r="3" fill="${VAL.jett}" stroke="${VAL.navy}" stroke-width="1.4"/>
+    <path d="M22 44 L13 44 M42 44 L51 44" stroke="#bfeff8" stroke-width="2.4" stroke-linecap="round"/>
+  </svg>` },
+  { id: 'phoenix', label: 'Phoenix', sub: 'Curveball', accent: VAL.fire, svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="58" height="58" rx="12" fill="${VAL.navy}" stroke="${VAL.fire}" stroke-width="2.4"/>
+    <path d="M28 34 Q18 38 11.6 48.6 Q19.6 44.6 27.4 44.4 Q22.4 40 28 34 Z" fill="${VAL.fire}"/>
+    <circle cx="40" cy="30" r="13" fill="${VAL.fire}"/>
+    <circle cx="40" cy="30" r="8.2" fill="${VAL.gold}"/>
+    <circle cx="40" cy="30" r="4.4" fill="#fff6d8"/>
+    <path d="M40 18 Q34 10 42 6 Q39.6 11 46 12.4 Q40.4 13.4 40 18 Z" fill="${VAL.gold}"/>
+    <path d="M12 53 Q21 51.6 28 47" fill="none" stroke="${VAL.gold}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="1.5 4.5"/>
+  </svg>` },
+  { id: 'sova', label: 'Sova', sub: 'Recon Bolt', accent: VAL.sky, svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="58" height="58" rx="12" fill="${VAL.navy}" stroke="${VAL.sky}" stroke-width="2.4"/>
+    <path d="M11 51 L47 15" stroke="${VAL.cream}" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M53.6 9.4 L40 13.6 L46.4 21.4 Z" fill="${VAL.cream}"/>
+    <path d="M13 49 L6.6 50.4 L9.6 55.4 Z" fill="${VAL.sky}"/>
+    <path d="M16.6 46.6 L10.6 45.4 M14.4 49.4 L15.6 55.4" stroke="${VAL.sky}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M31 13 A21 21 0 0 0 51 34" fill="none" stroke="${VAL.sky}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M22.6 16 A29 29 0 0 0 48 42.6" fill="none" stroke="${VAL.sky}" stroke-width="2.2" stroke-linecap="round" opacity=".6"/>
+    <circle cx="51.6" cy="12.6" r="3" fill="#c7ecff"/>
+  </svg>` },
+];
+
+const MATCH_PAIRS = 8;
+// Card back: the Valorant mark — a bold red "V" split by the signature notch — on navy.
+const MATCH_BACK_EMBLEM = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  <path d="M10 15 H24.6 L42.6 53 H30.4 Z" fill="${VAL.red}"/>
+  <path d="M54 15 H41 L32.6 33.4 H23.4 L17.6 46.6 L40.6 46.6 Z" fill="${VAL.red}" opacity="0"/>
+  <path d="M54 15 H41.4 L33.2 32.6 H38.6 L36 38.2 L47.4 53 H42.6 L32 31 Z" fill="${VAL.red}" opacity="0"/>
+  <path d="M54 15 H41.6 L34 32 L40.4 32 Z" fill="${VAL.red}"/>
+  <rect x="30.4" y="51" width="12.2" height="2.6" fill="${VAL.red}"/>
+</svg>`;
+
+// Tip for a finished board: fewer moves → bigger tip (3 coins for a near-perfect memory, 2 or 1 for good ones). Ten pairs = 20 cards of 16… twenty cards, so scale the thresholds up.
+function matchTip(moves) {
+  if (moves <= 12) return 3;
+  if (moves <= 16) return 2;
+  if (moves <= 20) return 1;
+  return 0;
+}
+
+/**
+ * Valorant Match — a tactical memory-pairs mini-game on Danai's gaming PC.
+ * 16 cards (8 pairs of real Valorant kit: Vandal, Phantom, Operator, Spike, Defuse kit,
+ * Jett's Cloudburst, Phoenix's Curveball and Sova's Recon Bolt); flip two at a time and match them all.
+ * Reports onFinish({ score, bonus, cancelled, pairs, moves, seconds }).
+ */
+export function startKittyMatchGame({ onFinish } = {}) {
+  closeMiniGame();
+
+  let deck = [];
+  let cards = [];
+  let flipped = [];
+  let matched = new Set();
+  let moves = 0;
+  let lock = false;
+  let startedAt = 0;
+  let flipTimer = 0;
+  let clockTimer = 0;
+
+  const ui = buildOverlay({
+    kind: 'match',
+    eyebrow: 'Mini-game · Danai’s gaming PC',
+    title: 'Valorant Match',
+    instr: `Flip two cards at a time and match all ${MATCH_PAIRS} pairs from Danai’s Valorant collection: Vandal, Phantom, Operator, the Spike, a Defuse kit, Jett’s Cloudburst, Phoenix’s Curveball and Sova’s Recon Bolt. Clear the board in few moves to earn a bigger treat-coin tip!`,
+  });
+
+  const game = {
+    root: ui.root,
+    card: ui.card,
+    _finished: false,
+    _tornDown: false,
+    _cleanup: () => { clearTimeout(flipTimer); clearInterval(clockTimer); },
+  };
+
+  ui.body.innerHTML = `
+    <div class="mg-match-board" role="group" aria-label="Valorant Match memory card board, ${MATCH_PAIRS * 2} cards"></div>
+    <p class="mg-progress mg-match-progress" role="status" aria-live="polite">
+      <span class="mg-progress-main">Pairs found: 0 / ${MATCH_PAIRS}</span>
+      <span class="mg-progress-tries">Moves: 0</span>
+    </p>
+    <div class="mg-actions">
+      <button class="mg-btn mg-btn-ghost mg-restart" type="button">Shuffle &amp; restart</button>
+      <button class="mg-btn mg-btn-primary mg-done" type="button" disabled>Done</button>
+    </div>
+    <p class="mg-hint">Fewer moves, bigger tip: 12 moves or fewer earns the top tip of 3 coins.</p>`;
+
+  const board = ui.body.querySelector('.mg-match-board');
+  const progressEl = ui.body.querySelector('.mg-match-progress');
+  const progressMainEl = ui.body.querySelector('.mg-progress-main');
+  const progressMovesEl = ui.body.querySelector('.mg-progress-tries');
+  const doneBtn = ui.body.querySelector('.mg-done');
+  const restartBtn = ui.body.querySelector('.mg-restart');
+  const hintEl = ui.body.querySelector('.mg-hint');
+
+  const isComplete = () => matched.size >= MATCH_PAIRS * 2;
+
+  const formatClock = () => {
+    const secs = startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0;
+    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  };
+
+  const updateUI = () => {
+    const pairs = matched.size / 2;
+    const complete = isComplete();
+    progressMainEl.textContent = `Pairs found: ${pairs} / ${MATCH_PAIRS}`;
+    progressMovesEl.textContent = startedAt ? `Moves: ${moves} · ${formatClock()}` : `Moves: ${moves}`;
+    progressEl.classList.toggle('is-over', complete);
+    doneBtn.disabled = !complete;
+    doneBtn.classList.toggle('is-ready', complete);
+    doneBtn.textContent = complete ? 'Done — all matched!' : 'Done';
+    if (complete) {
+      hintEl.textContent = `All ${MATCH_PAIRS} pairs matched in ${moves} moves! Tap Done to collect your treat coins.`;
+    } else {
+      const tip = matchTip(moves);
+      hintEl.textContent = `Moves so far: ${moves}. ${tip > 0 ? `A ${tip}-coin tip is still in reach if you keep it tidy.` : 'Tip: remember where you saw each of Danai’s Valorant cards.'}`;
+    }
+  };
+
+  // Deal (or re-deal) the board: shuffle all 16 cards face down and reset the counters.
+  const deal = () => {
+    clearTimeout(flipTimer);
+    clearInterval(clockTimer);
+    deck = shuffle(MATCH_KINDS.flatMap((k) => [k, k]));
+    flipped = [];
+    matched = new Set();
+    moves = 0;
+    lock = false;
+    startedAt = 0;
+    board.innerHTML = deck.map((k, i) => `
+      <button class="mg-mcard" type="button" data-card="${i}" aria-label="Card ${i + 1}, face down" style="--k:${k.accent}">
+        <span class="mg-mcard-inner">
+          <span class="mg-mcard-face mg-mcard-back" aria-hidden="true">${MATCH_BACK_EMBLEM}</span>
+          <span class="mg-mcard-face mg-mcard-front" aria-hidden="true">${k.svg}<span class="mg-mcard-name">${k.label}</span><span class="mg-mcard-sub">${k.sub}</span></span>
+        </span>
+      </button>`).join('');
+    cards = Array.from(board.querySelectorAll('.mg-mcard'));
+    board.classList.remove('is-over');
+    updateUI();
+  };
+
+  const startClock = () => {
+    if (startedAt) return;
+    startedAt = Date.now();
+    clockTimer = setInterval(() => { if (!game._finished && !game._tornDown) updateUI(); }, 500);
+  };
+
+  const flipBack = (a, b) => {
+    lock = false;
+    flipped = [];
+    for (const i of [a, b]) {
+      const c = cards[i];
+      if (!c || matched.has(i)) continue;
+      c.classList.remove('is-flipped');
+      c.setAttribute('aria-label', `Card ${i + 1}, face down`);
+    }
+  };
+
+  board.addEventListener('click', (e) => {
+    if (game._finished || lock) return;
+    const target = e.target instanceof Element ? e.target : null;
+    const btn = target ? target.closest('.mg-mcard') : null;
+    if (!btn || !board.contains(btn) || btn.disabled) return;
+    const idx = Number(btn.dataset.card);
+    if (!Number.isInteger(idx) || !deck[idx] || flipped.includes(idx) || matched.has(idx)) return;
+
+    startClock();
+    btn.classList.add('is-flipped');
+    btn.setAttribute('aria-label', `Card ${idx + 1}, ${deck[idx].label} — ${deck[idx].sub}`);
+    flipped.push(idx);
+
+    if (flipped.length < 2) return;
+    moves += 1;
+    const [a, b] = flipped;
+    if (deck[a].id === deck[b].id) {
+      matched.add(a); matched.add(b);
+      flipped = [];
+      for (const i of [a, b]) {
+        cards[i].classList.add('is-matched');
+        cards[i].disabled = true;
+      }
+      updateUI();
+      if (isComplete()) finish(false);
+    } else {
+      lock = true;
+      updateUI();
+      flipTimer = setTimeout(() => {
+        if (game._finished || game._tornDown) return;
+        flipBack(a, b);
+        updateUI();
+      }, 820);
+    }
+  });
+
+  const finish = (cancelled) => {
+    if (game._finished) return;
+    game._finished = true;
+    const isCancelled = Boolean(cancelled);
+    const pairs = matched.size / 2;
+    const complete = pairs >= MATCH_PAIRS;
+    const seconds = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+    const bonus = (!isCancelled && complete) ? matchTip(moves) : 0;
+    teardown(game);      // (the cleanup above clears the flip-back timer and the clock)
+    notify(onFinish, {
+      score: r3(pairs / MATCH_PAIRS),
+      bonus,
+      cancelled: isCancelled,
+      pairs,
+      moves,
+      seconds,
+    });
+  };
+
+  game.cancel = () => finish(true);
+  restartBtn.addEventListener('click', () => { if (!game._finished) deal(); });
+  doneBtn.addEventListener('click', () => { if (!game._finished && isComplete()) finish(false); });
+  ui.closeBtn.addEventListener('click', () => game.cancel());
+
+  deal();
+  mountGame(game);
+}
+
 
 /* ---------------- force close ---------------- */
 

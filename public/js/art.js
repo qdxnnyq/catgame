@@ -238,6 +238,7 @@ export const ICONS = {
   music: svg('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/>'),
   wardrobe: svg('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 4v16"/><path d="M9.6 11.5v2.2M14.4 11.5v2.2"/>'),
   sponge: svg('<path d="M4.5 13.5c0-3 2.4-5.2 5.4-5.2 2.2 0 3.6.9 4.6 2.1 2.9.1 5 1.9 5 4.3 0 2.4-2.2 4.3-5.2 4.3H9.2c-2.7 0-4.7-2.2-4.7-5.5z"/><circle cx="9" cy="13" r="1"/><circle cx="13.5" cy="15.5" r=".8"/><circle cx="15.5" cy="11.5" r=".6"/>'),
+  soup: svg('<path d="M3.5 11.5h17a8.5 8.5 0 0 1-3.1 6.4H6.6a8.5 8.5 0 0 1-3.1-6.4z"/><path d="M8.5 19.5h7"/><path d="M8.5 8c0-1.4 1.2-1.6 1.2-3M12 8c0-1.4 1.2-1.6 1.2-3M15.5 8c0-1.4 1.2-1.6 1.2-3"/><circle cx="9.4" cy="13.4" r=".9" fill="currentColor"/><circle cx="13" cy="13.9" r=".9" fill="currentColor"/><circle cx="15.4" cy="12.9" r=".8" fill="currentColor"/>'),
   bubbles: svg('<circle cx="8" cy="15" r="4"/><circle cx="15" cy="9" r="5"/><circle cx="18" cy="17" r="2.2"/><path d="M13 7a2 2 0 0 1 2-2"/>'),
 };
 
@@ -249,6 +250,7 @@ export const ITEM_EMOJI = {
   'cat-tree': '🪜', perch: '🪟', vinyl: '🎵', fiddle: '🪴',
   'treat-jar': '🍪', fountain: '⛲', feeder: '⚙️', herbs: '🌿',
   'cloud-bed': '☁️', fairy: '✨', 'moon-lamp': '🌙', nook: '📚',
+  'kitty-plush': '🧿',
   'wear-bandana': '🧣', 'wear-bowtie': '🎀', 'wear-flower': '🌺', 'wear-sailor': '🧢', 'wear-sweater': '🧶', 'wear-party': '🎉',
   'wear-bell': '🔔', 'wear-scarf': '🧣', 'wear-glasses': '👓', 'wear-crown': '👑',
 };
@@ -271,3 +273,173 @@ export const TOY_ART = {
   puzzle: `<svg viewBox="0 0 80 80"><rect x="14" y="18" width="52" height="46" rx="9" fill="#8aa9c2" stroke="#3a2218" stroke-width="4"/><rect x="23" y="27" width="34" height="28" rx="5" fill="#3f5f7a"/><circle cx="32" cy="37" r="5" fill="#f4c675"/><circle cx="48" cy="37" r="5" fill="#f4c675"/><circle cx="40" cy="47" r="5" fill="#f19a8a"/><path d="M14 32H9M66 48h5" stroke="#3a2218" stroke-width="4" stroke-linecap="round"/><path d="M28 14l6-5M52 14l-6-5" stroke="#f4c675" stroke-width="4" stroke-linecap="round"/></svg>`,
   bubbles: `<svg viewBox="0 0 80 80"><circle cx="28" cy="30" r="14" fill="rgba(168,214,228,.55)" stroke="#3a2218" stroke-width="3.5"/><circle cx="54" cy="22" r="8" fill="rgba(244,198,117,.75)" stroke="#3a2218" stroke-width="3.5"/><circle cx="52" cy="50" r="16" fill="rgba(241,154,138,.5)" stroke="#3a2218" stroke-width="3.5"/><circle cx="26" cy="56" r="8" fill="rgba(155,181,156,.75)" stroke="#3a2218" stroke-width="3.5"/><path d="M23 25a5 5 0 0 1 5-5M47 46a6 6 0 0 1 5-4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
 };
+
+/* ---------- Danny, the neighbour down the hall (same 150x276 portrait as Danai). ----------
+   Straight dark centre-parted hair, round glasses, a light moustache and a charcoal tee
+   printed with an Aegean wave motif. ---------- */
+
+export function dannySvg() {
+  return `
+<svg viewBox="0 0 150 276" role="img" aria-label="Danny, a friendly young man with straight dark centre-parted hair falling to his ears, round glasses, a light moustache and a charcoal tee with an Aegean wave print">
+  <ellipse cx="75" cy="267" rx="47" ry="7.5" fill="rgba(44,27,38,.22)"/>
+  <g class="danny-body">
+    <!-- back of the hair: a straight, ear/jaw-length bob silhouette with a little crown volume -->
+    <path d="M29 92 C23 62 34 36 52 29 C62 25 88 25 98 29 C116 36 127 62 121 92 C120 102 118 110 113 116 C110 112 108 106 108 100 L42 100 C42 106 40 112 37 116 C32 110 30 102 29 92 Z" fill="#2f2428" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M33 96 C32 103 31 109 30 113 M117 96 C118 103 119 109 120 113" fill="none" stroke="#4a3a3c" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+
+    <!-- dark blue-grey jeans -->
+    <path d="M56 170 L73 170 L69 246 L54 246 Z" fill="#46546e" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M77 170 L94 170 L96 246 L81 246 Z" fill="#46546e" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M58 179 L56.5 239 M92 179 L93.5 239" fill="none" stroke="#63728e" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+
+    <!-- white sneakers with dark soles and laces -->
+    <ellipse cx="60" cy="254" rx="17" ry="8.5" fill="#f8f4ea" stroke="${INK}" stroke-width="4.5"/>
+    <ellipse cx="91" cy="254" rx="17" ry="8.5" fill="#f8f4ea" stroke="${INK}" stroke-width="4.5"/>
+    <path d="M46 258 Q60 264 74.5 258 M76.5 258 Q91 264 105 258" fill="none" stroke="#2b2b33" stroke-width="4" stroke-linecap="round"/>
+    <path d="M55 250 h9 M54 253.5 h11 M87 250 h9 M86 253.5 h11" fill="none" stroke="#2b2b33" stroke-width="2.4" stroke-linecap="round"/>
+
+    <!-- left arm (down) and right arm (raised in a small wave) -->
+    <g class="danny-arm-l">
+      <path d="M48 140 Q35 158 36 179" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round"/>
+      <path d="M48 140 Q35 158 36 179" fill="none" stroke="#ffe1d4" stroke-width="9.5" stroke-linecap="round"/>
+      <circle cx="36" cy="185.5" r="7.8" fill="#ffe1d4" stroke="${INK}" stroke-width="4"/>
+    </g>
+    <g class="danny-arm-r">
+      <path d="M102 140 Q119 131 126 113" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round"/>
+      <path d="M102 140 Q119 131 126 113" fill="none" stroke="#ffe1d4" stroke-width="9.5" stroke-linecap="round"/>
+      <circle cx="127.5" cy="106.5" r="8" fill="#ffe1d4" stroke="${INK}" stroke-width="4"/>
+      <path d="M123.2 102.6 q-2.2 4 -.4 8 M128 100.4 q2.2 4 .8 8.6" fill="none" stroke="#d99b8c" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+
+    <!-- neck (the tee neckline is drawn over its base) -->
+    <rect x="68.5" y="101" width="13" height="25" rx="5" fill="#ffe1d4" stroke="${INK}" stroke-width="4"/>
+
+    <!-- charcoal tee with short sleeves -->
+    <path d="M57 121 Q64 116 67 117 Q75 129 83 117 Q86 116 93 121 L97 175 Q75 183 53 175 Z" fill="#2b2b33" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M57 121 Q44 124 38 143 L51 149 L61 136 Z" fill="#2b2b33" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M93 121 Q106 124 112 143 L99 149 L89 136 Z" fill="#2b2b33" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M61 130 Q57 144 57 164 M89 130 Q93 144 93 164" fill="none" stroke="#3d3d4a" stroke-width="2.4" stroke-linecap="round"/>
+
+    <!-- Aegean wave chest print: three rows of blue waves under a little gold sun -->
+    <g class="danny-print">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M62 146 q3 -5 6 0 t6 0 t6 0 t6 0" stroke="#9cc4e0" stroke-width="5.4"/>
+        <path d="M62 146 q3 -5 6 0 t6 0 t6 0 t6 0" stroke="#1f6fb0" stroke-width="3.2"/>
+        <path d="M62 155 q3 -5 6 0 t6 0 t6 0 t6 0" stroke="#9cc4e0" stroke-width="5.4"/>
+        <path d="M62 155 q3 -5 6 0 t6 0 t6 0 t6 0" stroke="#15528a" stroke-width="3.2"/>
+        <path d="M62 164 q3 -5 6 0 t6 0 t6 0 t6 0" stroke="#9cc4e0" stroke-width="5.4"/>
+        <path d="M62 164 q3 -5 6 0 t6 0 t6 0 t6 0" stroke="#1f6fb0" stroke-width="3.2"/>
+      </g>
+      <circle cx="82.5" cy="136.6" r="3.6" fill="#efb05e" stroke="#f8f4ea" stroke-width="1.2"/>
+      <path d="M82.5 130.2 v2.2 M82.5 140.8 v2.2 M76.1 136.6 h2.2 M86.7 136.6 h2.2 M78 132.1 l1.5 1.5 M85.5 139.6 l1.5 1.5 M87 132.1 l-1.5 1.5 M79.5 139.6 l-1.5 1.5" fill="none" stroke="#efb05e" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+
+    <!-- head, ears and face -->
+    <g class="danny-head">
+      <ellipse cx="43" cy="84" rx="5" ry="7.5" fill="#ffe1d4" stroke="${INK}" stroke-width="4"/>
+      <ellipse cx="107" cy="84" rx="5" ry="7.5" fill="#ffe1d4" stroke="${INK}" stroke-width="4"/>
+      <ellipse cx="75" cy="81" rx="33" ry="35" fill="#ffe1d4" stroke="${INK}" stroke-width="4.5"/>
+
+      <!-- light stubble along the jaw and chin -->
+      <g fill="none" stroke="#2f2428" stroke-width="3.6" stroke-linecap="round" opacity=".35">
+        <path d="M48 96 C51 108 62 115 75 116 C88 115 99 108 102 96"/>
+        <path d="M54 103 q4 6 10 8 M96 103 q-4 6 -10 8 M61 110 q4 2.2 8 2.6 M89 110 q-4 2.2 -8 2.6 M68 113 q3.5 1.2 7 1.2 M65.8 96.2 q1.7 1.4 3 1.7 M84.2 96.2 q-1.7 1.4 -3 1.7"/>
+      </g>
+
+      <!-- straight centre-parted curtains: two flat sections falling from the middle part
+           past the temples, over the ears, with rounded ends at ear/jaw level -->
+      <g class="danny-hair">
+        <!-- viewer's left curtain -->
+        <path d="M74.8 32.5 C69 29.6 58 31.6 49 41 C39 51 31.4 68 30 86 C29.2 98 32.5 111 41.5 115.4 C45.4 117.3 48.4 114.6 47.6 110.2 C45.6 102.5 46 92 47.8 83 C49.4 73 54.4 65.6 61.2 59.6 C67.4 54.4 71.6 44.6 74.8 32.5 Z" fill="#2f2428" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+        <!-- viewer's right curtain -->
+        <path d="M75.2 32.5 C81 29.6 92 31.6 101 41 C111 51 118.6 68 120 86 C120.8 98 117.5 111 108.5 115.4 C104.6 117.3 101.6 114.6 102.4 110.2 C104.4 102.5 104 92 102.2 83 C100.6 73 95.6 65.6 88.8 59.6 C82.6 54.4 78.4 44.6 75.2 32.5 Z" fill="#2f2428" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+
+        <!-- a sliver of scalp along the centre part so the parting reads clearly -->
+        <path d="M75 30.4 Q72.5 34.2 73.4 39.6 Q75 42.2 76.6 39.6 Q77.5 34.2 75 30.4 Z" fill="#ecc0b2"/>
+
+        <!-- thin lighter-brown strand lines following the fall of the hair -->
+        <g fill="none" stroke="#4a3a3c" stroke-linecap="round" opacity=".9">
+          <path d="M71.4 36.5 C68 46 63 54.5 56.5 61.5" stroke-width="2.6"/>
+          <path d="M64 37 C54 44 46 56 42 72 C39.5 84 39 98 42 110.5" stroke-width="2.6"/>
+          <path d="M56 45 C46 54 38 68 35.5 84" stroke-width="2.4"/>
+          <path d="M78.6 36.5 C82 46 87 54.5 93.5 61.5" stroke-width="2.6"/>
+          <path d="M86 37 C96 44 104 56 108 72 C110.5 84 111 98 108 110.5" stroke-width="2.6"/>
+          <path d="M94 45 C104 54 112 68 114.5 84" stroke-width="2.4"/>
+        </g>
+      </g>
+
+      <!-- soft brows, eyes and nose -->
+      <path d="M55.5 73.5 Q62 70.5 68.5 73 M81.5 73 Q88 70.5 94.5 73.5" fill="none" stroke="#3a2b2e" stroke-width="3.4" stroke-linecap="round"/>
+      <ellipse cx="62.5" cy="82.5" rx="2.7" ry="3.3" fill="#2f2428"/>
+      <ellipse cx="87.5" cy="82.5" rx="2.7" ry="3.3" fill="#2f2428"/>
+      <circle cx="61.7" cy="81.4" r=".9" fill="#ffffff"/>
+      <circle cx="86.7" cy="81.4" r=".9" fill="#ffffff"/>
+      <path d="M75 86.5 q-2 4.2 .4 5.8 q1.6 1 3.2 -.2" fill="none" stroke="#d99b8c" stroke-width="2.5" stroke-linecap="round"/>
+
+      <!-- thin round glasses with a bridge and temple arms -->
+      <g stroke="#f8f4ea" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="62.5" cy="82.5" r="10.2" fill="rgba(255,255,255,.28)"/>
+        <circle cx="87.5" cy="82.5" r="10.2" fill="rgba(255,255,255,.28)"/>
+        <path d="M72.7 81.4 Q75 79.4 77.3 81.4" fill="none"/>
+        <path d="M52.3 81.2 L46.4 79.4 M97.7 81.2 L103.6 79.4" fill="none"/>
+      </g>
+      <path d="M56.3 76.6 q3 -2.6 7 -2.8 M81.3 73.8 q4 .2 7 2.8" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.6" stroke-linecap="round"/>
+
+      <!-- light moustache, shy smile and a hint of blush -->
+      <path d="M67.5 97.4 Q71.5 94.2 75 96.4 Q78.5 94.2 82.5 97.4 Q78 99 75 97.6 Q72 99 67.5 97.4 Z" fill="#3a2b2e" stroke="#3a2b2e" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M68.5 101 Q75 106.2 81.5 101" fill="none" stroke="#a0503f" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M73 105 q2 1 4 0" fill="none" stroke="#d99b8c" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+      <ellipse cx="54" cy="96" rx="5.4" ry="3.2" fill="#e0906a" opacity=".3"/>
+      <ellipse cx="96" cy="96" rx="5.4" ry="3.2" fill="#e0906a" opacity=".3"/>
+    </g>
+  </g>
+</svg>`;
+}
+
+/* ---------- Collectible gift (90x110): the evil-eye "mati" charm Danny brings ----------
+   A blue-and-white glass eye on a little wooden display stand, with beads and a tassel.
+   (The internal function name is kept from the old figurine so both the 3D scene and the
+   2D fallback pick it up.) ---------- */
+
+/* Danny's housewarming gift: a warm bowl of Greek chickpea soup (revithia) with chickpeas,
+   herbs, a swirl of oil, a wooden spoon and steam curling up from the rim. */
+export function soupSvg() {
+  return `
+<svg viewBox="0 0 90 100" role="img" aria-label="A warm bowl of chickpea soup with chickpeas, herbs and steam">
+  <ellipse cx="45" cy="92" rx="32" ry="5" fill="rgba(44,27,38,.18)"/>
+
+  <!-- steam curling up from the bowl -->
+  <g class="soup-steam" fill="none" stroke="#c9b79c" stroke-width="2.8" stroke-linecap="round" opacity=".85">
+    <path d="M31 34 q-6 -7 0 -13 q6 -6 0 -11"/>
+    <path d="M45 30 q-6 -7 0 -13 q6 -6 0 -11"/>
+    <path d="M59 34 q-6 -7 0 -13 q6 -6 0 -11"/>
+  </g>
+
+  <!-- golden chickpea broth -->
+  <ellipse cx="45" cy="52" rx="33" ry="11.5" fill="#f0b24a" stroke="${INK}" stroke-width="3.4"/>
+  <ellipse cx="45" cy="53.2" rx="26" ry="7.6" fill="#f7c968"/>
+  <!-- chickpeas floating in the broth -->
+  <g stroke="${INK}" stroke-width="1.8">
+    <circle cx="30" cy="52" r="4.2" fill="#f3d79a"/>
+    <circle cx="40" cy="48.4" r="4" fill="#ecc47a"/>
+    <circle cx="50" cy="54" r="4.3" fill="#f3d79a"/>
+    <circle cx="60" cy="50.4" r="4" fill="#ecc47a"/>
+    <circle cx="43.4" cy="56" r="3.6" fill="#f3d79a"/>
+    <circle cx="55.4" cy="47" r="3.2" fill="#f3d79a"/>
+  </g>
+  <!-- chopped herbs and a swirl of oil -->
+  <path d="M35 53.6 q3 -2 6 0 M48 50.6 q3 -2 6 .4 M53 56 q2.6 -1.6 5 0" fill="none" stroke="#5f8f3e" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M39 58.6 q8 3.4 17 -1.2" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- white bowl with an Aegean-blue rim and a little Greek-key band -->
+  <path d="M10 52 q0 30 35 32 q35 -2 35 -32 z" fill="#f8f4ea" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/>
+  <path d="M13 52 q4 26 32 28" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M19 64 q26 8 52 0" fill="none" stroke="#1f6fb0" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M23 69.5 h5 v4 h-5 M33 71 h5 v-3 M44 72 h4 M54 70.5 h5 v4 M64 68.5 h4" fill="none" stroke="#1f6fb0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- bowl foot -->
+  <path d="M33 84 q12 5 24 0 l-2 6 q-10 3 -20 0 z" fill="#e9e3d6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+  <!-- a wooden spoon resting on the rim -->
+  <path d="M68 48 l14 -12" fill="none" stroke="${INK}" stroke-width="7.4" stroke-linecap="round"/>
+  <path d="M68 48 l14 -12" fill="none" stroke="#b9855a" stroke-width="4" stroke-linecap="round"/>
+</svg>`;
+}

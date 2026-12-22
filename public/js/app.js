@@ -1,12 +1,12 @@
 /* =========================================================
-   Danai's Cat House — game logic (3D rooms, Ash, no photo album)
+   Danai’s Cat House — game logic (3D rooms, Ash, no photo album)
    ========================================================= */
 
 import { CAT_NAME, ROOMS, ROOM_ORDER, NEEDS, FOODS, TOYS, FURNITURE, ALL_ITEMS, ITEM_BY_ID, QUEST_POOL, MEMORIES, LINES, TIPS, DANAI_LOOKS, DANAI_DEFAULT_LOOK, danaiLookValue, MUSIC_PACKS, CAT_WEAR, CAT_LOOKS, CAT_DEFAULT_LOOK, catLookValue } from './data.js';
-import { catSvg, ICONS, ITEM_EMOJI, ITEM_ART, TOY_ART } from './art.js';
+import { catSvg, ICONS, ITEM_EMOJI, ITEM_ART, TOY_ART, dannySvg, soupSvg } from './art.js';
 import { roomBackdropSvg, ROOM2D_ANCHORS } from './rooms2d.js';
 import { createDiorama } from './scene3d.js';
-import { startScoopGame, startBathGame, closeMiniGame } from './minigames.js';
+import { startScoopGame, startBathGame, startKittyMatchGame, closeMiniGame } from './minigames.js';
 
 /* ---------------- storage ---------------- */
 
@@ -19,10 +19,34 @@ const pad = (n) => String(n).padStart(2, '0');
 const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtTime = (mins) => { const m = ((Math.floor(mins) % 1440) + 1440) % 1440; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
 
+/* ---------------- care balance: one set of thresholds + decay rates for the whole game ----------------
+   A need is 'critical' below URGENT (blinks, sends a reminder), 'low' below LOW, 'watch' below WATCH.
+   Decay is in points per REAL minute (the day/night clock runs on its own, faster scale).
+   At these rates a need at 70 reaches 'critical' after roughly: hunger 56 min, water 50, joy 60,
+   energy 82, coat 90, clean 100, litter 75 (and up to ~45% slower with furniture perks). */
+const URGENT = 25, LOW = 38, WATCH = 58;
+const DECAY = { hunger: 0.8, water: 0.9, joy: 0.75, energy: 0.55, coat: 0.5, clean: 0.45, litter: 0.6 };
+const BOWL_DRAIN = { food: 1 / 50, water: 1 / 55 };   // share of a full bowl emptied per point of need decay
+const OFFLINE_FACTOR = 0.22;                           // needs drift much more gently while the tab is closed
+const alerted = {};                                    // needs we already reminded the player about during this dip
+
+function needLevel(key, value = state.needs[key]) {
+  const v = Number.isFinite(value) ? value : 0;
+  return v < URGENT ? 'critical' : v < LOW ? 'low' : v < WATCH ? 'watch' : 'good';
+}
+/* critical or low (the states that earn a lit-up dock button / hotspot badge) */
+function needLow(key) { const lv = needLevel(key); return lv === 'critical' || lv === 'low'; }
+function needCritical(key) { return needLevel(key) === 'critical'; }
+
+/* Top-bar icons that art.js does not ship (restart arrow, pause bars, play triangle). */
+const RESTART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4 4.8v4h4"/><path d="M12 8.6v3.6l2.4 1.5"/></svg>';
+const PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="6.2" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.6" y="5" width="4.2" height="14" rx="1.6"/></svg>';
+const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5.4v13.2a1 1 0 0 0 1.5.86l11-6.6a1 1 0 0 0 0-1.72l-11-6.6A1 1 0 0 0 8 5.4z"/></svg>';
+
 function freshState() {
   return {
     onboarded: false, catName: CAT_NAME, room: 'living', catRoom: 'living', carrying: false, catWear: 'none', catLook: { ...CAT_DEFAULT_LOOK }, coins: 60, bond: 0,
-    totalMinutes: 510, lastTick: Date.now(),
+    totalMinutes: 510, lastTick: Date.now(), paused: false, pausedAt: 0,
     needs: { hunger: 72, water: 68, joy: 66, energy: 70, coat: 74, clean: 78, litter: 86 },
     bowls: { food: 0.6, water: 0.65 },
     foods: ['kibble'], toys: ['feather'], furniture: [], stowed: [],
@@ -30,6 +54,8 @@ function freshState() {
     counters: { feeds: 0, waters: 0, pets: 0, brushes: 0, treats: 0, photos: 0, plays: 0, buys: 0, catches: 0, naps: 0, bestCombo: 0, stories: 0, tosses: 0, washes: 0, scoops: 0 },
     quests: { date: '', ids: [], progress: {}, claimed: [], roomsToday: [] },
     danai: { ...DANAI_DEFAULT_LOOK },
+    visitor: { day: 0, status: 'none', rangAgain: false, left: false, leaveAt: 0 },
+    soup: null,                   // Danny's gift: null | 'full' (pot on the kitchen counter) | 'eaten'
     settings: { sound: true, volume: { master: 0.75, sfx: 0.8, music: 0.65, ambient: 0.38 }, musicPack: MUSIC_PACKS[0].id, ambRev: 2 },
     cooldown: {}, napUntil: 0,
     actionMood: null, nightMeal: false,
@@ -53,7 +79,21 @@ function loadState() {
       settings: { ...base.settings, ...(saved.settings || {}) },
       danai: { ...base.danai, ...(saved.danai || {}) },
       catLook: { ...base.catLook, ...(saved.catLook || {}) },
+      visitor: { ...base.visitor, ...(saved.visitor || {}) },
+      soup: (saved.soup === 'full' || saved.soup === 'eaten') ? saved.soup : null,
     };
+    if (!ROOMS[merged.visitor.day === undefined ? 'living' : 'living']) merged.visitor = { ...base.visitor };
+    if (!['none', 'ringing', 'invited', 'declined', 'gifted'].includes(merged.visitor.status)) merged.visitor.status = 'none';
+    // Danny's stay after the gift: older saves get a fresh in-game hour from now; he stays until `left` is set.
+    merged.visitor.left = !!merged.visitor.left;
+    if (merged.visitor.status === 'gifted') {
+      const la = Number(merged.visitor.leaveAt);
+      merged.visitor.leaveAt = Number.isFinite(la) && la > 0 ? la : (Number(merged.totalMinutes) || 0) + VISITOR_STAY_MIN;
+    } else {
+      merged.visitor.left = false; merged.visitor.leaveAt = 0;
+    }
+    // Danny's gift soup: older saves that already took his present (the old mati charm) keep the soup as eaten.
+    if (!merged.soup && merged.visitor.status === 'gifted') merged.soup = 'eaten';
     // Volume sliders and the music pack must stay valid whatever an older save held.
     merged.settings.volume = { ...base.settings.volume };
     for (const k of Object.keys(base.settings.volume)) {
@@ -69,15 +109,18 @@ function loadState() {
     }
     // Ash's outfit and the room Ash is in (older saves only know where Danai is).
     merged.catWear = CAT_WEAR.some((w) => w.id === merged.catWear) ? merged.catWear : 'none';
-    // Ash's own look (coat, eyes, nose): anything unknown falls back to his everyday cinnamon tabby coat.
+    // Ash's own look (coat, eyes, nose): anything unknown falls back to his everyday soft grey coat.
     merged.catLook = { fur: catLookValue('fur', merged.catLook.fur), eyes: catLookValue('eyes', merged.catLook.eyes), nose: catLookValue('nose', merged.catLook.nose) };
     merged.catRoom = ROOMS[merged.catRoom] ? merged.catRoom : merged.room;
     merged.carrying = false;          // nobody is mid-carry across a reload; he is simply in his room
-    // The tabby is always Ash, whatever an older save might have said.
+    // Ash is always Ash, whatever an older save might have said.
     merged.catName = CAT_NAME;
     merged.actionMood = null;
     merged.cooldown = saved.cooldown && typeof saved.cooldown === 'object' ? saved.cooldown : {};
     merged.napUntil = Number(saved.napUntil) || 0;
+    // Pause is a plain boolean; pausedAt remembers when the clock was frozen so naps/cooldowns can be shifted on resume.
+    merged.paused = saved.paused === true;
+    merged.pausedAt = merged.paused ? (Number(saved.pausedAt) || Date.now()) : 0;
     // Only keep real 3D snapshots captured by the game camera.
     merged.photos = (Array.isArray(saved.photos) ? saved.photos : [])
       .filter((p) => p && typeof p.img === 'string' && p.img.startsWith('data:image/'))
@@ -103,22 +146,41 @@ function saveState() {
 function applyOffline() {
   const now = Date.now();
   const elapsed = clamp(now - (state.lastTick || now), 0, 4 * 60 * 60 * 1000);
-  if (elapsed > 60000) {
+  if (state.paused) {
+    // Time was frozen while paused: nothing decays, and any nap or cooldown that was running simply
+    // stretches over the whole pause so it picks up exactly where it left off on resume.
+    const away = clamp(now - (Number(state.pausedAt) || now), 0, 4 * 60 * 60 * 1000);
+    shiftFrozenTimers(away, state.pausedAt || now);
+    state.pausedAt = now;
+  } else if (elapsed > 60000) {
     const mins = elapsed / 60000;
-    const decay = mins * 0.25;
-    state.needs.hunger = Math.max(8, state.needs.hunger - decay * 0.55);
-    state.needs.water = Math.max(8, state.needs.water - decay * 0.65);
-    state.needs.joy = Math.max(8, state.needs.joy - decay * 0.5);
-    state.needs.energy = Math.max(10, state.needs.energy - decay * 0.3);
-    state.needs.coat = Math.max(12, state.needs.coat - decay * 0.25);
-    state.needs.clean = Math.max(10, state.needs.clean - decay * 0.22);
-    state.needs.litter = Math.max(8, (state.needs.litter ?? 86) - decay * 0.5);
-    state.bowls.food = clamp(state.bowls.food - decay * 0.012, 0, 1);
-    state.bowls.water = clamp(state.bowls.water - decay * 0.014, 0, 1);
+    const decay = mins * OFFLINE_FACTOR;
+    state.needs.hunger = Math.max(8, state.needs.hunger - decay * DECAY.hunger);
+    state.needs.water = Math.max(8, state.needs.water - decay * DECAY.water);
+    state.needs.joy = Math.max(8, state.needs.joy - decay * DECAY.joy);
+    state.needs.energy = Math.max(10, state.needs.energy - decay * DECAY.energy);
+    state.needs.coat = Math.max(12, state.needs.coat - decay * DECAY.coat);
+    state.needs.clean = Math.max(10, state.needs.clean - decay * DECAY.clean);
+    state.needs.litter = Math.max(8, (state.needs.litter ?? 86) - decay * DECAY.litter);
+    state.bowls.food = clamp(state.bowls.food - decay * DECAY.hunger * BOWL_DRAIN.food, 0, 1);
+    state.bowls.water = clamp(state.bowls.water - decay * DECAY.water * BOWL_DRAIN.water, 0, 1);
     state.totalMinutes += (elapsed / 96000) * 60;
     state.returnedAfterAway = elapsed > 2.5 * 3600 * 1000;
   }
   state.lastTick = now;
+}
+
+/* Pushes real-time deadlines (nap end, action cooldowns, litter rest) forward by `ms` so a pause
+   really freezes them. Only timestamps that were still in the future when the freeze began move. */
+function shiftFrozenTimers(ms, frozenFrom) {
+  if (!(ms > 0)) return;
+  const from = Number(frozenFrom) || 0;
+  if (state.napUntil > 0 && state.napUntil > from) state.napUntil += ms;
+  const cd = state.cooldown || {};
+  for (const k of Object.keys(cd)) {
+    const t = Number(cd[k]) || 0;
+    if (t > from && t > 0) cd[k] = t + ms;
+  }
 }
 
 /* ---------------- helpers ---------------- */
@@ -160,7 +222,14 @@ function addBond(amount) {
     sound('chime');
   }
 }
-function isNapping() { return state.napUntil > Date.now(); }
+/* While paused the clock is frozen, so a nap that was running when the pause began keeps him asleep
+   until time resumes (resuming shifts napUntil forward by the length of the pause). A stale napUntil
+   from an already finished nap does not count, and waking him by hand still works while paused. */
+function isNapping() {
+  if (!(state.napUntil > 0)) return false;
+  if (state.paused) return state.napUntil > (Number(state.pausedAt) || Date.now());
+  return state.napUntil > Date.now();
+}
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 /* ---------------- daily quests ---------------- */
@@ -240,9 +309,13 @@ function getMood() {
   if (state.actionMood && state.actionMood.until > now) return { key: state.actionMood.key, label: state.actionMood.label, low: false, line: state.actionMood.line || '' };
   const lowest = NEEDS.map((nd) => ({ ...nd, value: n[nd.key] })).sort((a, b) => a.value - b.value)[0];
   const avg = NEEDS.reduce((s, nd) => s + n[nd.key], 0) / NEEDS.length;
-  if (lowest.value < 45) {
-    const labels = { hunger: lowest.value < 22 ? 'Very hungry' : 'A little hungry', water: lowest.value < 22 ? 'Very thirsty' : 'A little thirsty', joy: lowest.value < 22 ? 'Bored stiff' : 'Wants to play', energy: lowest.value < 22 ? 'Very sleepy' : 'A little sleepy', coat: lowest.value < 22 ? 'Scruffy coat' : 'A bit scruffy', clean: lowest.value < 22 ? 'Needs a wash' : 'A bit dusty' };
-    return { key: 'idle', label: labels[lowest.key], low: lowest.value < 26, lowNeed: lowest };
+  if (lowest.value < LOW) {
+    // critical (below URGENT): Ash really needs you; low: a gentle nudge
+    const critical = lowest.value < URGENT;
+    const labels = critical
+      ? { hunger: 'Starving', water: 'So thirsty', joy: 'Bored stiff', energy: 'Very sleepy', coat: 'Scruffy coat', clean: 'Needs a wash', litter: 'Tray smells!' }
+      : { hunger: 'A little hungry', water: 'A little thirsty', joy: 'Wants to play', energy: 'A little sleepy', coat: 'A bit scruffy', clean: 'A bit dusty', litter: 'Tray getting smelly' };
+    return { key: 'idle', label: labels[lowest.key] || 'Needs a little care', low: true, critical, lowNeed: lowest };
   }
   if (avg >= 84) return { key: 'happy', label: 'Feeling wonderful', low: false };
   if (avg >= 62) return { key: 'idle', label: 'Feeling cozy', low: false };
@@ -278,7 +351,7 @@ function audioSetup() {
     let b0 = 0, b1 = 0, b2 = 0;
     for (let i = 0; i < lenHi; i++) {
       const w = Math.random() * 2 - 1;
-      // gentle pink-ish tilt so the surf is soft rather than piercing
+      // gentle blue-ish tilt so the surf is soft rather than piercing
       b0 = 0.99765 * b0 + w * 0.0990460; b1 = 0.96300 * b1 + w * 0.2965164; b2 = 0.57000 * b2 + w * 1.0526913;
       dh[i] = (b0 + b1 + b2 + w * 0.1848) * 0.22;
     }
@@ -381,6 +454,12 @@ function sound(kind) {
         sTone({ f: 90, f2: 55, dur: 0.12, type: 'sine', gain: 0.08, at: 0.26 });
         sNoise({ dur: 0.06, gain: 0.03, at: 0.26, f: 700, q: 0.9 });
         break;
+      case 'doorbell':   // a friendly two-note ding-dong
+        sTone({ f: 659, dur: 0.55, type: 'sine', gain: 0.09, attack: 0.01 });
+        sTone({ f: 1318, dur: 0.35, type: 'sine', gain: 0.03, attack: 0.01 });
+        sTone({ f: 523, dur: 0.7, type: 'sine', gain: 0.09, at: 0.36, attack: 0.01 });
+        sTone({ f: 1046, dur: 0.4, type: 'sine', gain: 0.028, at: 0.36, attack: 0.01 });
+        break;
       case 'wash':   // sloshing water + bubbly pops
         sNoise({ dur: 0.75, gain: 0.05, type: 'bandpass', f: 700, f2: 1500, q: 0.8 });
         sNoise({ dur: 0.65, gain: 0.035, at: 0.25, type: 'bandpass', f: 1500, f2: 650, q: 0.9 });
@@ -412,9 +491,9 @@ function sound(kind) {
   } catch (e) { /* audio is a nice-to-have */ }
 }
 
-/* ---------------- ambient: a soft Aegean sea sighing in the background ---------------- */
+/* ---------------- ambient: a soft breeze sighing in the background ---------------- */
 
-/* A soft, quiet Aegean shore: a slow tide (about every 9 s) swells a band of pink noise, a whisper of foam
+/* A soft, quiet breeze in the flat: a slow swell (about every 9 s) swells a band of sea noise, a whisper of foam
    hiss appears only on the crest, and a very low sea-air bed sits underneath. Mixed through the ambient bus,
    so the Ambience slider (default ~0.38) and the master mute still control it. A distant gull now and then. */
 function startAmbient() {
@@ -449,7 +528,7 @@ function startAmbient() {
     const fizzAmt = ctx.createGain(); fizzAmt.gain.value = 0.02; level.connect(fizzAmt); fizzAmt.connect(fizzG.gain);
     fizzSrc.connect(fizzBp).connect(fizzG).connect(stereo(0.32));
 
-    // 3) soft sea air underneath: very quiet, low-passed
+    // 3) soft air underneath: very quiet, low-passed
     const airSrc = ctx.createBufferSource(); airSrc.buffer = audio.noise; airSrc.loop = true; airSrc.playbackRate.value = 0.7;
     const airLp = ctx.createBiquadFilter(); airLp.type = 'lowpass'; airLp.frequency.value = 230; airLp.Q.value = 0.4;
     const airG = ctx.createGain(); airG.gain.value = 0.012;
@@ -625,7 +704,7 @@ function setActionMood(key, label, ms = 2600, line = '') {
 
 /* ---------------- overlay stack ---------------- */
 
-const DYNAMIC_OVERLAYS = ['pickerOverlay', 'settingsOverlay', 'musicOverlay', 'danaiOverlay'];
+const DYNAMIC_OVERLAYS = ['pickerOverlay', 'settingsOverlay', 'musicOverlay', 'danaiOverlay', 'visitorOverlay', 'resetOverlay'];
 
 function openOverlay(id) {
   const el = typeof id === 'string' ? document.getElementById(id) : id;
@@ -635,7 +714,7 @@ function openOverlay(id) {
   if (!overlayStack.includes(el)) overlayStack.push(el);
   el.hidden = false;
   document.body.style.overflow = 'hidden';
-  const close = el.querySelector('.close-btn, .btn, button');
+  const close = el.querySelector('[data-autofocus], .close-btn, .btn, button');
   if (close) setTimeout(() => close.focus({ preventScroll: true }), 40);
 }
 
@@ -723,7 +802,217 @@ function anchorList() {
       if (list && list.length) return list;
     } catch (e) { /* fall through */ }
   }
-  return (ROOM2D_ANCHORS[currentRoom] || []).map((a) => ({ ...a }));
+  const list = (ROOM2D_ANCHORS[currentRoom] || []).map((a) => ({ ...a }));
+  if (!diorama && currentRoom === 'living' && visitorPresent()) list.push({ action: 'visitor-talk', label: visitorWaiting() ? 'Talk to Danny' : 'Chat with Danny', x: 30, y: 56 });
+  return list;
+}
+
+/* ---------------- Danny the visitor, his chat, and the chickpea soup he brings ---------------- */
+
+const VISITOR_CHAT = [
+  'Ash is even fluffier than the neighbours said! We are already best mates, aren\u2019t we, little guy?',
+  'My flat is just down the hall. Ash is welcome to come and inspect it whenever you two fancy a walk.',
+  'Oh — before I forget, I brought you a housewarming present: a big pot of my chickpea soup! It is still warm. I left it on your kitchen counter.',
+];
+const VISITOR_GIFT_LINE = 'Chickpea soup, slow-cooked with olive oil, lemon and oregano — the recipe is my yiayi\u00e1\u2019s. Have a bowl while it is hot; it is on the kitchen counter.';
+const VISITOR_LINES_DONE = [
+  '<b>Danny:</b> Ash and I are having a brilliant time. He says hello!',
+  '<b>Danny:</b> How was the chickpea soup? My yiayi\u00e1 would be proud!',
+  '<b>Danny:</b> Best neighbourly visit ever. Same time tomorrow?',
+];
+
+let visitorRingTimer = 0;
+let visitorChatIdx = 0;
+/* Danny stays for one in-game hour (60 in-game minutes ≈ 96 real seconds) after he hands over the
+   chickpea soup, then says goodbye and walks home. `left` remembers that he has gone. */
+const VISITOR_STAY_MIN = 60;
+let visitorNudgeAt = 0;      // when to remind the player that Danny is waiting for a chat
+let visitorNudges = 0;       // how many reminders have been shown for this visit (max 2)
+
+function visitorPresent() { return state.visitor.status === 'invited' || (state.visitor.status === 'gifted' && !state.visitor.left); }
+/* True while Danny is in the flat and the player still hasn't had the gift chat — drives the pulsing "Talk to Danny" prompt. */
+function visitorWaiting() { return state.visitor.status === 'invited'; }
+
+function planVisitorRing(delay = 12000) {
+  clearTimeout(visitorRingTimer); visitorRingTimer = 0;
+  if (state.visitor && state.visitor.status === 'declined' && state.visitor.rangAgain) return;
+  visitorRingTimer = setTimeout(ringDoorbell, delay);
+}
+
+/* The day-1 doorbell: Danny rings once the flat is open, and tries one more time if turned away. */
+function ringDoorbell() {
+  visitorRingTimer = 0;
+  const st = state.visitor && state.visitor.status;
+  if (!state.onboarded || (st !== 'none' && st !== 'declined')) return;
+  const busy = overlayStack.some((o) => !o.hidden) || (chase && chase.active);
+  if (busy) { visitorRingTimer = setTimeout(ringDoorbell, 4000); return; }
+  if (st === 'declined') { if (state.visitor.rangAgain) return; state.visitor.rangAgain = true; }
+  state.visitor.status = 'ringing'; state.visitor.day = dayNow();
+  saveState();
+  sound('doorbell');
+  openVisitorOverlay();
+}
+
+function openVisitorOverlay() {
+  existingClose('visitorOverlay');
+  const el = document.createElement('div');
+  el.className = 'overlay'; el.id = 'visitorOverlay';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Someone is at the door');
+  el.innerHTML = `<div class="sheet visitor-sheet">
+    <div class="visitor-card">
+      <div class="visitor-face" aria-hidden="true">${dannySvg()}</div>
+      <div class="visitor-say">
+        <p class="eyebrow">Ding-dong!</p>
+        <h2>Someone\u2019s at the door</h2>
+        <p class="visitor-name">Danny <span>neighbour down the hall</span></p>
+        <p>&ldquo;Hi Danai! I heard there\u2019s a very good cat in this flat. Mind if I come in and say hello to Ash? I brought a little present for you both.&rdquo;</p>
+      </div>
+    </div>
+    <div class="visitor-actions">
+      <button class="btn btn-primary" type="button" data-action="visitor-invite">Invite him in</button>
+      <button class="btn btn-paper" type="button" data-action="visitor-decline">Not right now</button>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  openOverlay(el);
+}
+
+function inviteVisitor() {
+  const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov);
+  if (!['ringing', 'declined', 'none'].includes(state.visitor.status)) return;
+  clearTimeout(visitorRingTimer); visitorRingTimer = 0;
+  state.visitor.status = 'invited'; state.visitor.day = dayNow(); state.visitor.left = false; state.visitor.leaveAt = 0;
+  visitorNudges = 0; visitorNudgeAt = Date.now() + 7000;     // one reminder if the player hasn't said hi yet
+  saveState();
+  sound('chime');
+  const enter = () => {
+    if (diorama) { try { diorama.visitorCome(); } catch (e) { /* ignore */ } }
+    lastHotspotSig = ''; renderHotspots(); renderDock();
+    showBubble('<b>Danny is in!</b> He heads straight for Ash and makes himself at home — tap Danny to say hi and see what he brought.', 4400);
+  };
+  if (currentRoom !== 'living') switchRoom('living', enter); else enter();
+}
+
+function declineVisitor() {
+  const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov);
+  state.visitor.status = 'declined';
+  saveState();
+  showToast('Danny heads back to his flat. He might try the doorbell again a little later.', 'heart');
+}
+
+function openVisitorChat() {
+  if (!visitorPresent()) return;
+  if (state.visitor.status === 'invited') { visitorChatIdx = 0; renderVisitorChat(); return; }
+  if (diorama) { try { diorama.visitorTalk(1900); } catch (e) { /* ignore */ } }
+  showBubble(rand(VISITOR_LINES_DONE), 3400);
+}
+
+function renderVisitorChat() {
+  existingClose('visitorOverlay');
+  if (diorama) { try { diorama.visitorTalk(2800); } catch (e) { /* ignore */ } }
+  const last = visitorChatIdx >= VISITOR_CHAT.length - 1;
+  const el = document.createElement('div');
+  el.className = 'overlay'; el.id = 'visitorOverlay';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Chatting with Danny');
+  el.innerHTML = `<div class="sheet visitor-sheet">
+    <div class="visitor-card">
+      <div class="visitor-face" aria-hidden="true">${dannySvg()}</div>
+      <div class="visitor-say">
+        <p class="eyebrow">Danny \u00b7 ${last ? 'a gift!' : `${visitorChatIdx + 1} / ${VISITOR_CHAT.length}`}</p>
+        ${last ? `<div class="visitor-gift" aria-hidden="true">${soupSvg()}</div>` : ''}
+        <p class="visitor-line">${VISITOR_CHAT[Math.min(visitorChatIdx, VISITOR_CHAT.length - 1)]}</p>
+        ${last ? `<p class="visitor-line"><b>${VISITOR_GIFT_LINE}</b></p>` : ''}
+      </div>
+    </div>
+    <div class="visitor-actions">
+      <button class="btn btn-primary" type="button" data-action="visitor-reply">${last ? 'Take the soup' : 'Next'}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  openOverlay(el);
+}
+
+function visitorReply() {
+  if (visitorChatIdx < VISITOR_CHAT.length - 1) { visitorChatIdx++; renderVisitorChat(); return; }
+  const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov);
+  giveSoup();
+}
+
+/* Danny hands over his chickpea soup: the pot appears on the kitchen counter and waits there
+   until the player asks Danai to eat it (see eatSoup below). */
+function giveSoup() {
+  state.visitor.status = 'gifted';
+  state.visitor.left = false;
+  state.visitor.leaveAt = state.totalMinutes + VISITOR_STAY_MIN;     // he lingers for an in-game hour, then heads home
+  visitorNudgeAt = 0;
+  state.soup = 'full';
+  saveState();
+  sound('chime');
+  heartBurst(2);
+  lastHotspotSig = '';
+  syncSoup(); renderHotspots(); renderDock();
+  showBubble('<b>A gift from Danny!</b> A pot of warm chickpea soup, waiting on the kitchen counter. Head to the kitchen and tap <i>Eat Danny\u2019s soup</i> when you are ready.', 5200);
+}
+
+/* Danny's in-game hour is up: he says thanks, walks back out through the blue door and is gone until the next day's visit. */
+function dismissVisitor(opts = {}) {
+  if (state.visitor.status !== 'gifted' || state.visitor.left) return;
+  state.visitor.left = true;
+  saveState();
+  lastHotspotSig = '';
+  if (diorama) { try { diorama.visitorLeave(); } catch (e) { /* ignore */ } }
+  renderHotspots(); renderDock();
+  if (opts.quiet) return;
+  if (currentRoom === 'living') showBubble('<b>Danny heads home!</b> “Enjoy the soup — and take good care of Ash!” He gives Ash one last scratch and lets himself out.', 4800);
+  else showToast('Danny has headed home — he stayed for a little while after bringing you his chickpea soup. See you around!', 'heart');
+}
+
+/* Keep the 3D soup pot and the 2D fallback bowl in step with state.soup.
+   Danny's gift sits on the kitchen counter until someone eats it (eatSoup). */
+function syncSoup() {
+  const full = state.soup === 'full';
+  if (diorama) { try { diorama.setSoup(full); } catch (e) { /* ignore */ } }
+  const old = $('#soupBowl'); if (old) old.remove();
+  if (!full || diorama) return;                  // in 3D the pot is drawn by the engine
+  const stage = $('#stage'); if (!stage || currentRoom !== 'kitchen') return;
+  const el = document.createElement('button');
+  el.type = 'button'; el.id = 'soupBowl'; el.className = 'soup-bowl';
+  el.setAttribute('aria-label', 'Danny\u2019s pot of chickpea soup \u2014 tap to eat');
+  el.title = 'Danny\u2019s chickpea soup';
+  el.innerHTML = soupSvg();
+  el.addEventListener('click', (ev) => { ev.stopPropagation(); eatSoup(); });
+  stage.appendChild(el);
+}
+
+/* 2D fallback: the bowl gets eaten up with a little animation, then disappears. */
+function animateSoupBowl() {
+  const el = $('#soupBowl');
+  if (!el) return;
+  el.classList.add('is-eating');
+  el.setAttribute('aria-label', 'Danny\u2019s chickpea soup being eaten');
+  setTimeout(() => { el.classList.add('is-gone'); setTimeout(() => el.remove(), 420); }, 2100);
+}
+
+/* Danai eats Danny's chickpea soup: off to the kitchen, a bowl of soup and a spoon, and she enjoys every spoonful. */
+function eatSoup() {
+  if (state.soup !== 'full') return;
+  if (chase && chase.active) return;
+  state.soup = 'eaten';
+  saveState();
+  const go = () => {
+    lastHotspotSig = '';
+    if (diorama) {
+      try { diorama.setSoup(false); diorama.danaiDo('soup'); } catch (e) { /* ignore */ }
+      sound('chime');
+    } else {
+      animateSoupBowl();
+      sound('chime');
+    }
+    renderHotspots(); renderDock();
+    showBubble('<b>Chickpea soup!</b> Danai settles down with Danny\u2019s soup and enjoys every spoonful. She checked twice \u2014 no leftovers for Ash.', 5200);
+  };
+  if (currentRoom !== 'kitchen') switchRoom('kitchen', go);
+  else go();
 }
 
 function onCanvasClick(e) {
@@ -739,6 +1028,7 @@ function onCanvasClick(e) {
   try { hit = diorama.pointerPick(e.clientX, e.clientY); } catch (err) { hit = null; }
   if (hit === 'cat') petCat(1);
   else if (hit === 'danai') talkToDanai();
+  else if (hit === 'danny') openVisitorChat();
   else if (hit && hit.indexOf('act:') === 0) onFurnitureAction(hit.slice(4));
   else if (hit === 'room' || hit === null) {
     // tap the floor: Danai walks over to that spot (a ring marks it); a tap on furniture is handled above
@@ -752,7 +1042,38 @@ function onCanvasClick(e) {
 
 /* Clicking furniture in the 3D room triggers the matching activity. */
 function onFurnitureAction(act) {
-  if (!diorama || (chase && chase.active)) return;
+  if (chase && chase.active) return;
+  if (act === 'visitor-talk') { openVisitorChat(); return; }
+  if (act === 'eat-soup') { eatSoup(); return; }
+  if (act === 'gaming') {
+    // tapping Danai’s gaming PC gaming corner opens Valorant Match (Danai sits down at the desk and plays)
+    if (tooSoon('gaming', 2000)) return;
+    if (diorama && typeof diorama.danaiDo === 'function') { try { diorama.danaiDo('game'); } catch (e) { /* ignore */ } }
+    sound('chime');
+    showBubble('<b>Valorant Match!</b> Danai boots up her PC and loads a tactical card-matching round: Vandal, Phantom, Operator, Spike, Defuse kit, Jett\u2019s Cloudburst, Phoenix\u2019s Curveball and Sova\u2019s Recon Bolt. Find all eight pairs for treat coins!', 3600);
+    startKittyMatchGame({
+      onFinish: ({ score = 0, bonus = 0, cancelled = false, pairs = 0, moves = 0 } = {}) => {
+        const name = escapeHtml(CAT_NAME);
+        if (cancelled && pairs === 0) {
+          showBubble('PC time paused — Valorant Match is right there whenever you fancy another go.', 2600);
+          return;
+        }
+        const complete = !cancelled && pairs >= 8;
+        const coins = cancelled ? 0 : bonus;
+        state.needs.joy = clamp(state.needs.joy + (complete ? 9 : 4 + Math.round(score * 3)));
+        state.coins += coins;
+        addBond(complete ? 2 : 1);
+        setActionMood('playful', complete ? 'High score!' : 'Cozy gaming', 3600);
+        saveState(); updateHUD();
+        if (complete) { sound('purr'); heartBurst(3); }
+        showBubble(complete
+          ? `<b>All matched!</b> ${pairs} pairs in ${moves} moves — a ${coins}-coin tip! ${name} gives the desk a satisfied little pat.`
+          : `Valorant Match paused at ${pairs} of 8 pairs. No tip this time — tap the gaming PC again whenever you want another round.`, 3600);
+      },
+    });
+    return;
+  }
+  if (!diorama) return;
   try {
     if (act === 'cuddle') { petCat(2.2); return; }
     if (act === 'wash') { if (tooSoon('wash-door', 1500)) return; washCat(); return; }
@@ -820,7 +1141,7 @@ function onFurnitureAction(act) {
       diorama.goTo('nook'); diorama.danaiDo('read');
       state.needs.joy = clamp(state.needs.joy + 3); addBond(1); saveState();
       setActionMood('happy', 'In the reading chair', 4200);
-      showBubble('<b>Reading nook.</b> Ash curls up in the little blue chair while Danai reads aloud.', 3400);
+      showBubble('<b>Reading nook.</b> Ash curls up in the cozy corner chair while Danai reads aloud.', 3400);
       sound('purr'); updateHUD(); return;
     }
     if (act === 'cattree') {
@@ -842,7 +1163,7 @@ function onCanvasMove(e) {
   if (chase && chase.active) { c.style.cursor = 'default'; return; }
   let hit = null;
   try { hit = diorama.pointerPick(e.clientX, e.clientY); } catch (err) { hit = null; }
-  c.style.cursor = (hit === 'cat' || hit === 'danai' || (hit && hit.indexOf('act:') === 0)) ? 'pointer' : 'grab';
+  c.style.cursor = (hit === 'cat' || hit === 'danai' || hit === 'danny' || (hit && hit.indexOf('act:') === 0)) ? 'pointer' : 'grab';
 }
 
 /* Re-project the 3D anchor points and the fluttering toy into DOM positions every frame. */
@@ -895,6 +1216,8 @@ function setupChrome() {
   const tagIcon = $('#welcomeTagIcon'); if (tagIcon) tagIcon.innerHTML = ICONS.paw;
   const setIcon = $('#settingsBtn'); if (setIcon) setIcon.innerHTML = ICONS.settings;
   const custIcon = $('#customiseIcon'); if (custIcon) custIcon.innerHTML = ICONS.wardrobe;
+  const restartIcon = $('#restartBtn'); if (restartIcon) restartIcon.innerHTML = RESTART_ICON;
+  updatePauseButton();
   $('#roomNav').innerHTML = ROOM_ORDER.map((id) => `<button class="room-tab" type="button" role="tab" data-action="switch-room" data-arg="${id}" aria-selected="${id === currentRoom}" aria-label="${ROOMS[id].name}">${ICONS[id]}<span>${ROOMS[id].short}</span></button>`).join('');
   renderSoundButton();
 }
@@ -923,7 +1246,7 @@ function renderStage() {
       const viaDoor = pendingDoorEnter;      // set by switchRoom when Danai walked out through the old room's door
       const catCame = pendingCatEnter;       // ...and Ash followed her
       pendingDoorEnter = false; pendingCatEnter = false;
-      // Ash only appears in the room he is actually in (or in Danai's arms while she carries him);
+      // Ash only appears in the room he is actually in (or in Danai’s arms while she carries him);
       // Danai can be anywhere on her own.
       const catHere = (state.catRoom === currentRoom || state.carrying) && !(isNapping() && state.catRoom !== 'bedroom');
       diorama.setRoom(currentRoom, state, { fromDoor: viaDoor, fromCat: catCame, catHere });
@@ -931,6 +1254,7 @@ function renderStage() {
       if (isNapping() && currentRoom === 'bedroom') diorama.goTo('nap');
     } catch (e) { console.warn('Room could not be built:', e); }
   }
+  syncSoup();
   lastBowlSig = '';
   $('#roomPill').textContent = room.name;
   $('#phasePill').textContent = phaseInfo().name;
@@ -946,13 +1270,18 @@ function bowlStat(kind) {
   return { pct, text: pct <= 0 ? 'Empty' : `${pct}%` };
 }
 
+/* Hotspot badge: 'critical' (fast, insistent pulse), 'low' (gentle pulse) or false. Same thresholds as the care panel. */
 function anchorBadge(action, n, sleeping) {
-  if (action === 'feed') return n.hunger < 45;
-  if (action === 'water') return n.water < 45;
-  if (action === 'window') return n.joy < 42;
-  if (action === 'cuddle') return n.joy < 42;
-  if (action === 'nap') return !sleeping && n.energy < 42;
-  if (action === 'story') return !sleeping && n.joy < 42;
+  const level = (val) => (val < URGENT ? 'critical' : val < LOW ? 'low' : false);
+  if (action === 'feed') return level(n.hunger);
+  if (action === 'water') return level(n.water);
+  if (action === 'window') return level(n.joy);
+  if (action === 'cuddle') return level(n.joy);
+  if (action === 'nap') return sleeping ? false : level(n.energy);
+  if (action === 'story') return sleeping ? false : level(n.joy);
+  if (action === 'litter' || action === 'scoop') return level(n.litter ?? 86);
+  if (action === 'wash') return level(n.clean);
+  if (action === 'brush') return level(n.coat);
   return false;
 }
 
@@ -976,9 +1305,24 @@ function renderHotspots() {
       extra = `<span class="hotspot-stat" aria-hidden="true"><i style="width:${st.pct}%"></i></span><span class="hotspot-pct">${st.text}</span>`;
       aria = `${label} — ${st.pct <= 0 ? 'empty' : `${st.text} full`}`;
     }
-    const badge = anchorBadge(a.action, n, sleeping);
+    let badge = anchorBadge(a.action, n, sleeping);
+    let cls = 'hotspot' + (use3d ? '' : ' static');
+    // Danny: while he is waiting for the gift chat his chip stays on screen, pulses and says what to do
+    if (action === 'visitor-talk') {
+      if (visitorWaiting()) {
+        cls += ' talk-needed';
+        label = 'Talk to Danny';
+        aria = 'Talk to Danny — he is waiting with a gift for you';
+        badge = 'critical';
+      } else {
+        cls += ' talk-chat';
+        label = 'Chat with Danny';
+        aria = 'Chat with Danny';
+        if (!badge) badge = 'low';
+      }
+    }
     const posStyle = use3d ? 'opacity:0' : `left:${a.x}%;top:${a.y}%`;
-    return `<button class="hotspot${use3d ? '' : ' static'}" type="button" data-action="${action}" data-anchor="${a.action}" aria-label="${escapeHtml(aria)}" style="${posStyle}">${badge ? '<span class="badge-dot" aria-hidden="true"></span>' : ''}<span class="hotspot-dot" aria-hidden="true"></span><span class="hotspot-label">${escapeHtml(label)}${extra}</span></button>`;
+    return `<button class="${cls}" type="button" data-action="${action}" data-anchor="${a.action}" aria-label="${escapeHtml(aria)}" style="${posStyle}">${badge ? `<span class="badge-dot${badge === 'critical' ? ' critical' : ''}" aria-hidden="true"></span>` : ''}<span class="hotspot-dot" aria-hidden="true"></span><span class="hotspot-label">${escapeHtml(label)}${extra}</span></button>`;
   }).join('');
   if (use3d) {
     activeAnchors = Array.from(host.querySelectorAll('.hotspot'))
@@ -1002,50 +1346,62 @@ function litterSubText(now = Date.now()) {
   const cd = litterCooldownLeft(now);
   if (cd > 0) return `Scoop again in ${fmtCd(cd)}`;
   const lit = state.needs.litter ?? 86;
-  return lit < 35 ? 'Smelly — needs scooping!' : lit < 60 ? 'Getting used' : 'Fresh sand';
+  return lit < URGENT ? 'Smelly — needs scooping!' : lit < LOW ? 'Needs scooping soon' : lit < WATCH ? 'Getting used' : 'Fresh sand';
 }
 /* What the dock depends on besides the needs it is rendered with; updateHUD re-renders it when this changes. */
 function dockStateSig() {
-  return [currentRoom, state.carrying ? 1 : 0, state.catRoom, isNapping() ? 1 : 0, musicOn ? 1 : 0].join('|');
+  return [currentRoom, state.carrying ? 1 : 0, state.catRoom, isNapping() ? 1 : 0, musicOn ? 1 : 0, state.soup || '', state.visitor.status, state.visitor.left ? 1 : 0].join('|');
 }
 let lastDockSig = '';
 
 function renderDock() {
   const n = state.needs;
   const items = [];
+  // Dock alerts use the same thresholds as the care panel: lit below LOW, blinking below URGENT.
+  const lowOn = (key) => needLow(key);
+  const critOn = (key) => needCritical(key);
+  // Danny is waiting for his gift chat in the living room: a blinking "Talk to Danny" button sits first in the dock, in every room
+  if (visitorWaiting()) {
+    items.push({ action: 'visitor-talk', icon: 'heart', title: 'Talk to Danny', sub: currentRoom === 'living' ? 'He\u2019s here with a gift for you — say hi!' : 'He\u2019s waiting in the living room', accent: true, critical: true });
+  }
   if (currentRoom === 'living') {
-    items.push({ action: 'play', icon: 'feather', title: toyRoundName(bestToy()), sub: `12s · in the 3D room`, accent: !tossMode, alert: n.joy < 50 });
-    items.push({ action: 'mouse-hunt', icon: 'sparkle', title: 'Mouse Hunt', sub: '15s mini-game · swat the toy mice', accent: !isNapping() && n.joy < 30 });
+    items.push({ action: 'play', icon: 'feather', title: toyRoundName(bestToy()), sub: `12s · in the 3D room`, accent: !tossMode, alert: lowOn('joy'), critical: critOn('joy') });
+    items.push({ action: 'mouse-hunt', icon: 'sparkle', title: 'Mouse Hunt', sub: '15s mini-game · swat the toy mice', accent: !isNapping() && critOn('joy') });
     items.push({ action: 'treat-toss', icon: 'sparkle', title: 'Treat toss', sub: tossMode ? 'Click the floor…' : 'Throw one across the room', accent: tossMode, active: tossMode });
-    items.push({ action: 'cuddle', icon: 'heart', title: 'Couch cuddle', sub: '+joy & bond', alert: n.joy < 35 });
+    items.push({ action: 'cuddle', icon: 'heart', title: 'Couch cuddle', sub: '+joy & bond', alert: lowOn('joy'), critical: critOn('joy') });
     items.push({ action: 'pet', icon: 'paw', title: 'Pet', sub: 'Quick fuss' });
-    items.push({ action: 'brush', icon: 'brush', title: 'Brush coat', sub: 'Make it glossy', alert: n.coat < 40 });
+    items.push({ action: 'brush', icon: 'brush', title: 'Brush coat', sub: 'Make it glossy', alert: lowOn('coat'), critical: critOn('coat') });
     if (hasVinyl()) {
       const pack = MUSIC_PACKS.find((p) => p.id === state.settings.musicPack) || MUSIC_PACKS[0];
       items.push({ action: 'music', icon: 'music', title: 'Record player', sub: musicOn ? `Playing: ${pack.name}` : `Pick a record · ${pack.name}`, active: musicOn });
     }
   } else if (currentRoom === 'kitchen') {
-    items.push({ action: 'feed', icon: 'bowl', title: 'Serve dinner', sub: 'Pick a bowl', accent: true, alert: n.hunger < 55 });
-    items.push({ action: 'water', icon: 'drop', title: 'Fresh water', sub: 'Top up the bowl', accent: n.hunger >= 55, alert: n.water < 55 });
+    const hungerLv = needLevel('hunger'), waterLv = needLevel('water');
+    items.push({ action: 'feed', icon: 'bowl', title: 'Serve dinner', sub: 'Pick a bowl', accent: true, alert: hungerLv !== 'good', critical: hungerLv === 'critical' });
+    items.push({ action: 'water', icon: 'drop', title: 'Fresh water', sub: 'Top up the bowl', accent: hungerLv === 'good', alert: waterLv !== 'good', critical: waterLv === 'critical' });
     items.push({ action: 'treat', icon: 'sparkle', title: 'Give a treat', sub: 'A little crunch' });
     items.push({ action: 'treat-toss', icon: 'sparkle', title: 'Treat toss', sub: tossMode ? 'Click the floor…' : 'Throw one across the room', accent: tossMode, active: tossMode });
   } else if (currentRoom === 'bathroom') {
-    const tubOwned = true;                 // the painted hamam tub is always part of the bathroom
-    const lit = n.litter ?? 86;
-    items.push({ action: 'wash', icon: 'bubbles', title: tubOwned ? 'Bubble bath' : 'Wash at the basin', sub: tubOwned ? 'Warm tub, clean coat' : 'Warm flannel & soap', accent: true, alert: n.clean < 55 });
-    items.push({ action: 'litter', icon: 'sponge', title: 'Scoop the cat toilet', sub: litterSubText(), accent: lit < 35 && litterCooldownLeft() <= 0, alert: lit < 50 && litterCooldownLeft() <= 0 });
-    items.push({ action: 'brush', icon: 'brush', title: 'Brush coat', sub: 'Make it glossy', alert: n.coat < 40 });
+    const tubOwned = true;                 // the painted bubble-bath tub is always part of the bathroom
+    const cd = litterCooldownLeft() > 0;
+    items.push({ action: 'wash', icon: 'bubbles', title: tubOwned ? 'Bubble bath' : 'Wash at the basin', sub: tubOwned ? 'Warm tub, clean coat' : 'Warm flannel & soap', accent: true, alert: needLevel('clean') !== 'good', critical: critOn('clean') });
+    items.push({ action: 'litter', icon: 'sponge', title: 'Scoop the cat toilet', sub: litterSubText(), accent: critOn('litter') && !cd, alert: needLow('litter') && !cd, critical: critOn('litter') && !cd });
+    items.push({ action: 'brush', icon: 'brush', title: 'Brush coat', sub: 'Make it glossy', alert: lowOn('coat'), critical: critOn('coat') });
     items.push({ action: 'pet', icon: 'paw', title: 'Pet', sub: 'Quick fuss' });
   } else {
     const sleeping = isNapping();
     const awayName = (ROOMS[state.catRoom] || ROOMS.living).name.toLowerCase();
     const napSub = state.carrying ? 'Tuck Ash in — you\u2019re carrying him' : state.catRoom !== 'bedroom' ? `Ash is in the ${awayName} — go get him` : 'Pick Ash up first';
-    items.push(sleeping ? { action: 'wake', icon: 'sun', title: 'Wake gently', sub: 'Back to the day', accent: true } : { action: 'nap', icon: 'moon', title: 'Tuck in for a nap', sub: napSub, accent: true, alert: n.energy < 50 && state.carrying });
-    items.push({ action: 'story', icon: 'cloud', title: 'Bedtime story', sub: 'Read to Ash on the bed', alert: n.joy < 45 });
-    items.push({ action: 'cuddle', icon: 'heart', title: 'Bedtime cuddle', sub: '+joy & bond' });
-    items.push({ action: 'brush', icon: 'brush', title: 'Brush coat', sub: 'Make it glossy', alert: n.coat < 40 });
+    items.push(sleeping ? { action: 'wake', icon: 'sun', title: 'Wake gently', sub: 'Back to the day', accent: true } : { action: 'nap', icon: 'moon', title: 'Tuck in for a nap', sub: napSub, accent: true, alert: needLow('energy') && state.carrying, critical: critOn('energy') && state.carrying });
+    items.push({ action: 'story', icon: 'cloud', title: 'Bedtime story', sub: 'Read to Ash on the bed', alert: lowOn('joy'), critical: critOn('joy') });
+    items.push({ action: 'cuddle', icon: 'heart', title: 'Bedtime cuddle', sub: '+joy & bond', alert: lowOn('joy'), critical: critOn('joy') });
+    items.push({ action: 'brush', icon: 'brush', title: 'Brush coat', sub: 'Make it glossy', alert: lowOn('coat'), critical: critOn('coat') });
     items.push({ action: 'pet', icon: 'paw', title: 'Pet', sub: 'Quick fuss' });
-    items.push({ action: 'danai-style', icon: 'wardrobe', title: 'Danai\u2019s wardrobe', sub: 'Restyle her hair & clothes' });
+    items.push({ action: 'danai-style', icon: 'wardrobe', title: 'Danai’s wardrobe', sub: 'Restyle her hair & clothes' });
+  }
+  // Danny's chickpea soup: waiting on the kitchen counter until someone chooses to eat it
+  if (state.soup === 'full') {
+    items.push({ action: 'eat-soup', icon: 'soup', title: 'Eat Danny\u2019s soup', sub: currentRoom === 'kitchen' ? 'Chickpea soup \u2014 still warm' : 'In the kitchen \u2014 still warm', accent: currentRoom === 'kitchen' });
   }
   // in every room: pick Ash up (or put him down while carrying), and call him over when he is elsewhere
   if (state.carrying) {
@@ -1055,7 +1411,7 @@ function renderDock() {
     if (!isNapping() && !ashAway) items.push({ action: 'pick-up', icon: 'heart', title: 'Pick up Ash', sub: 'Carry him to his bed' });
     items.push({ action: 'call-ash', icon: 'call', title: 'Call Ash', sub: isNapping() ? 'He is fast asleep' : ashAway ? `He's in the ${(ROOMS[state.catRoom] || ROOMS.living).name.toLowerCase()} — call him over` : 'Come here, kitty' });
   }
-  $('#actionDock').innerHTML = items.map((it) => `<button class="dock-btn ${it.accent ? 'accent' : ''} ${it.alert ? 'needs-attention' : ''} ${it.active ? 'active' : ''}" type="button" data-action="${it.action}"><span class="dock-icon">${ICONS[it.icon] || ICONS.paw}</span><span class="dock-meta">${it.title}<small>${it.sub}</small></span></button>`).join('');
+  $('#actionDock').innerHTML = items.map((it) => `<button class="dock-btn ${it.accent ? 'accent' : ''} ${it.alert ? 'needs-attention' : ''} ${it.critical ? 'critical' : ''} ${it.active ? 'active' : ''}" type="button" data-action="${it.action}"><span class="dock-icon">${ICONS[it.icon] || ICONS.paw}</span><span class="dock-meta">${it.title}<small>${it.sub}</small></span></button>`).join('');
   lastDockSig = dockStateSig();
 }
 
@@ -1097,7 +1453,7 @@ function renderCarePanel() {
       <div class="quest-list">${questsHtml}</div>
     </section>
     <section class="panel-card">
-      <div class="panel-head"><h2>Danai's note</h2></div>
+      <div class="panel-head"><h2>Danai’s note</h2></div>
       <p class="panel-tip"><b>${hourNow() < 12 ? 'Morning' : hourNow() < 18 ? 'Afternoon' : 'Evening'} tip:</b> ${tip}</p>
     </section>`;
   updateNeedsUI();
@@ -1112,17 +1468,21 @@ function updateNeedsUI() {
     const note = document.getElementById(`need-note-${nd.key}`);
     const track = document.getElementById(`need-track-${nd.key}`);
     const row = track ? track.closest('.need-row') : null;
-    const level = raw < 25 ? 'empty' : raw < 35 ? 'low' : raw < 60 ? 'watch' : 'good';
+    // critical (< URGENT) blinks, low (< LOW) is rose, watch (< WATCH) is amber, otherwise good
+    const level = needLevel(nd.key, raw);
+    const rose = level === 'critical' || level === 'low';
     if (fill) {
       fill.style.width = `${val}%`;
-      fill.dataset.level = level;
-      fill.classList.toggle('low', raw < 35);
-      fill.classList.toggle('watch', raw >= 35 && raw < 60);
+      if (fill.dataset.level !== level) fill.dataset.level = level;
+      fill.classList.toggle('low', rose);
+      fill.classList.toggle('critical', level === 'critical');
+      fill.classList.toggle('watch', level === 'watch');
     }
     if (track) track.setAttribute('aria-valuenow', String(val));
-    if (row) row.dataset.state = level;
-    if (valEl) valEl.textContent = val;
-    if (note) note.textContent = raw < 25 ? nd.empty : raw < 50 ? nd.low : '';
+    if (row && row.dataset.state !== level) row.dataset.state = level;
+    if (valEl && valEl.textContent !== String(val)) valEl.textContent = val;
+    const noteText = level === 'critical' ? 'Needs you now!' : level === 'low' ? nd.low : '';
+    if (note && note.textContent !== noteText) note.textContent = noteText;
   }
 }
 
@@ -1157,8 +1517,19 @@ function updateHUD() {
   const stage = $('#stage');
   if (stage.dataset.phase !== phase) { stage.dataset.phase = phase; $('#phasePill').textContent = p.name; }
   if (lastClockIcon !== p.key) { lastClockIcon = p.key; $('#clockGlyph').innerHTML = p.icon; }
-  $('#clockText').textContent = fmtTime(state.totalMinutes);
-  $('#dayText').textContent = `Day ${dayNow()} · ${p.name.toLowerCase()}`;
+
+  // Pause: pill in the stage head, soft desaturated room, pressed pause button, tinted clock chip.
+  const paused = !!state.paused;
+  if (stage.classList.contains('is-paused') !== paused) stage.classList.toggle('is-paused', paused);
+  const pausedPill = $('#pausedPill');
+  if (pausedPill && pausedPill.hidden === paused) pausedPill.hidden = !paused;
+  const clockChip = $('.chip-time');
+  if (clockChip && clockChip.classList.contains('is-paused') !== paused) clockChip.classList.toggle('is-paused', paused);
+  updatePauseButton();
+  const clockStr = fmtTime(state.totalMinutes);
+  const clockEl = $('#clockText'); if (clockEl.textContent !== clockStr) clockEl.textContent = clockStr;
+  const dayStr = paused ? `Paused · Day ${dayNow()}` : `Day ${dayNow()} · ${p.name.toLowerCase()}`;
+  const dayEl = $('#dayText'); if (dayEl.textContent !== dayStr) dayEl.textContent = dayStr;
   $('#coinText').textContent = state.coins;
   const lvl = bondLevel();
   $('#bondText').textContent = `Bond ${lvl}`;
@@ -1172,8 +1543,10 @@ function updateHUD() {
   const moodText = $('#moodText');
   if (moodText.textContent !== mood.label) moodText.textContent = mood.label;
   moodPill.classList.toggle('low', !!mood.low);
+  moodPill.classList.toggle('critical', !!mood.critical);
 
   updateNeedsUI();
+  checkNeedAlerts();
   // keep the litter dock button's cooldown countdown and the carry / nap buttons in sync
   const litSub = document.querySelector('#actionDock [data-action="litter"] small');
   if (litSub) { const txt = litterSubText(now); if (litSub.textContent !== txt) litSub.textContent = txt; }
@@ -1185,9 +1558,11 @@ let lastHotspotSig = '';
 function renderHotspotsIfNeeded() {
   const n = state.needs;
   // bowl levels are bucketed to 5% steps so the hover meter stays live without rebuilding every frame
+  // badge levels (not just on/off) are part of the signature so a hotspot can switch to its urgent pulse
   const sig = [currentRoom, state.catRoom, state.carrying ? 1 : 0, !!diorama, isNapping(),
-    n.hunger < 45, n.water < 45, n.joy < 42, n.energy < 42, n.coat < 35,
-    Math.round(clamp(Number(state.bowls.food) || 0, 0, 1) * 20), Math.round(clamp(Number(state.bowls.water) || 0, 0, 1) * 20)].join('|');
+    needLevel('hunger'), needLevel('water'), needLevel('joy'), needLevel('energy'), needLevel('coat'), needLevel('clean'), needLevel('litter'),
+    Math.round(clamp(Number(state.bowls.food) || 0, 0, 1) * 20), Math.round(clamp(Number(state.bowls.water) || 0, 0, 1) * 20),
+    visitorPresent() ? 1 : 0, visitorWaiting() ? 1 : 0].join('|');
   if (sig !== lastHotspotSig) { lastHotspotSig = sig; renderHotspots(); }
 }
 
@@ -1219,7 +1594,7 @@ function renderShop() {
     food: 'Owned foods stay in the pantry. Serving a meal fills the bowl in the 3D kitchen and tops up Ash\'s hunger.',
     toy: 'Toys are used automatically in the 3D chase — the best toy you own is always picked and modelled in the room.',
     furniture: 'Bought furniture appears in its 3D room straight away. Use "Put away" to swap the look; its bonus only counts while placed.',
-    wear: 'Outfits for Ash! Buy one here and press "Put on Ash" straight away, or pick it later at Danai\'s wardrobe. He wears one outfit at a time and keeps it on in every room.',
+    wear: 'Outfits for Ash! Buy one here and press "Put on Ash" straight away, or pick it later at Danai’s wardrobe. He wears one outfit at a time and keeps it on in every room.',
   };
   $('#shopFootNote').innerHTML = `<b>${notes[shopTab]}</b> You have ${state.coins} treat coins.`;
 }
@@ -1269,7 +1644,7 @@ function buyItem(id) {
   bumpQuest('buys', 1);
   syncMemories(); saveState();
   sound('coin');
-  const where = item.room ? `Placed in the ${ROOMS[item.room].name.toLowerCase()}.` : item.catWear ? `In Ash's wardrobe — press "Put on Ash" or dress him at Danai's wardrobe.` : FOODS.some((f) => f.id === id) ? 'Added to your pantry.' : 'Added to the toy basket.';
+  const where = item.room ? `Placed in the ${ROOMS[item.room].name.toLowerCase()}.` : item.catWear ? `In Ash's wardrobe — press "Put on Ash" or dress him at Danai’s wardrobe.` : FOODS.some((f) => f.id === id) ? 'Added to your pantry.' : 'Added to the toy basket.';
   showToast(`${item.name} — ${where}`, 'sparkle');
   if (item.room) renderStage();
   renderShop(); updateHUD();
@@ -1350,7 +1725,7 @@ function takePhoto() {
     playful: `A little blur of tabby mischief in the ${roomLower}.`,
     idle: `${CAT_NAME} surveys the ${roomLower} like a tiny landlord.`,
   };
-  const title = rand([`${CAT_NAME} in the ${roomLower}`, 'A quiet 3D moment', `${CAT_NAME} at home`, 'Danai\'s favourite view']);
+  const title = rand([`${CAT_NAME} in the ${roomLower}`, 'A quiet 3D moment', `${CAT_NAME} at home`, 'Danai’s favourite view']);
   const photo = {
     id: `p${now}`, createdAt: now, room: currentRoom, day: dayNow(), minutes: Math.floor(state.totalMinutes),
     title, caption: captions[mood.key] || captions.idle, img,
@@ -1388,17 +1763,17 @@ function viewPhoto(id) {
 
 function renderHelp() {
   $('#helpBody').innerHTML = `
-    <div class="help-card"><h3><span>🐾</span>The daily routine</h3><p>Visit the <b>kitchen</b> to serve food, refill water and hand out a treat. The <b>living room</b> is for toy chase, treat toss, cuddles and brushing. The <b>bathroom</b> is where Ash gets a warm bubble bath in the painted tub and where his <b>cat toilet</b> (litter tray) lives — scoop it when the sand gets dirty or it starts to smell. Each scooping round gives 8 scoops and every clump you find adds 3 more; find them all for a perfectly clean tray and a tip, or run out and it is only part-clean. Either way the tray then rests for a minute before you can scoop again. The <b>bedroom</b> is for naps, bedtime stories, Danai's wardrobe and another good brush — to put Ash to bed, <b>pick him up</b>, carry him to his bed and tap the bed to tuck him in.</p><p>Needs drift down slowly while you play and a little while you are away. Nothing bad ever happens — Ash just gets a bit grumpy and lets you know.</p></div>
-    <div class="help-card"><h3><span>🪶</span>The 3D room</h3><p>Each room is a little 3D dollhouse. <b>Drag</b> anywhere on the room to turn it and look from every side, tilt while dragging, and use the mouse wheel (or the ⟲ ⟳ + − ⌂ buttons in the corner) to zoom and reset. Click (or tap) <b>Ash</b> to pet him, click <b>Danai</b> to chat, and click furniture to use it — the sofa, window, bed, wardrobe, record player, bath and litter tray all react. Small glass buttons appear over furniture when you hover above it (on a touch screen they stay visible) — the food and water bowls show how much is left.</p><p>Rooms are joined by the blue door, and Danai walks through it alone: <b>Ash stays in whichever room you left him in</b> and never wanders off by himself. Tap <b>Call Ash</b> and he slips in through the cat flap to join you — or go back and pick him up. A carried Ash rides in Danai's arms from room to room, and you can only tuck him into bed while you are carrying him.</p></div>
-    <div class="help-card"><h3><span>🎵</span>Music, sound &amp; settings</h3><p>The gear button at the top right opens <b>Sound &amp; volume</b>: switch all sound on or off and set separate levels for master, effects, music and the sea ambience. Buy the <b>retro record player</b> for the living room, click it (or use the Record player button in the dock) to drop the needle, and pick between three records — a 7/8 island bounce, a sleepy lullaby and a taverna tune. Everything is synthesised live in the browser.</p></div>
-    <div class="help-card"><h3><span>👗</span>Danai's look</h3><p>Style Danai from the welcome card before moving in, or any time at her <b>wardrobe</b> in the bedroom (or the wardrobe button in the bedroom dock). Choose her skin tone, hairstyle, hair colour, cardigan, trousers and accessory — she changes live in the 3D room and on the welcome illustration.</p></div>
+    <div class="help-card"><h3><span>🐾</span>The daily routine</h3><p>Visit the <b>kitchen</b> to serve food, refill water and hand out a treat. The <b>living room</b> is for toy chase, treat toss, cuddles and brushing. The <b>bathroom</b> is where Ash gets a warm bubble bath in the painted tub and where his <b>cat toilet</b> (litter tray) lives — scoop it when the sand gets dirty or it starts to smell. Each scooping round gives 8 scoops and every clump you find adds 3 more; find them all for a perfectly clean tray and a tip, or run out and it is only part-clean. Either way the tray then rests for a minute before you can scoop again. The <b>bedroom</b> is for naps, bedtime stories, Danai’s blue gaming corner, her wardrobe and another good brush — to put Ash to bed, <b>pick him up</b>, carry him to his bed and tap the bed to tuck him in.</p><p>Needs drift down slowly while you play and a little while you are away. Nothing bad ever happens — Ash just gets a bit grumpy and lets you know.</p></div>
+    <div class="help-card"><h3><span>🪶</span>The 3D room</h3><p>Each room is a little 3D dollhouse. <b>Drag</b> anywhere on the room to turn it and look from every side, tilt while dragging, and use the mouse wheel (or the ⟲ ⟳ + − ⌂ buttons in the corner) to zoom and reset. Click (or tap) <b>Ash</b> to pet him, click <b>Rin</b> to chat, and click furniture to use it — the sofa, window, bed, wardrobe, record player, bath and litter tray all react. Small glass buttons appear over furniture when you hover above it (on a touch screen they stay visible) — the food and water bowls show how much is left.</p><p>Rooms are joined by the blue door, and Danai walks through it alone: <b>Ash stays in whichever room you left him in</b> and never wanders off by himself. Tap <b>Call Ash</b> and he slips in through the cat flap to join you — or go back and pick him up. A carried Ash rides in Danai’s arms from room to room, and you can only tuck him into bed while you are carrying him.</p></div>
+    <div class="help-card"><h3><span>🎵</span>Music, sound &amp; settings</h3><p>The gear button at the top right opens <b>Sound &amp; volume</b>: switch all sound on or off and set separate levels for master, effects, music and the soft background ambience. Buy the <b>pastel record player</b> for the living room, click it (or use the Record player button in the dock) to drop the needle, and pick between three records — a bubblegum pop bounce, a sleepy lullaby and a slumber-party tune. Everything is synthesised live in the browser.</p></div>
+    <div class="help-card"><h3><span>👗</span>Danai’s look</h3><p>Style Danai from the welcome card before moving in, or any time at her <b>wardrobe</b> in the bedroom (or the wardrobe button in the bedroom dock). Choose her skin tone, hairstyle, hair colour, top, skirt and accessory — she changes live in the 3D room and on the welcome illustration. Tap the <b>Rin</b> and <b>Ash</b> tabs to switch between restyling her and restyling Ash's coat, eyes, nose and outfits.</p></div>
     <div class="help-card"><h3><span>🎯</span>Toy chase</h3><p>Press the chase button in the living room. A glowing toy (feather wand, yarn ball, toy mouse or laser dot) flutters around the 3D room for 12 seconds — tap it every time it appears. Keyboard: Space or Enter. Better toys from the market make every catch count for more.</p></div>
     <div class="help-card"><h3><span>🍪</span>Treat toss &amp; bedtime stories</h3><p><b>Treat toss</b> (living room and kitchen): press the button, then click or tap a spot on the floor. The treat arcs through the room and Ash trots off to catch it. <b>Bedtime story</b> (bedroom): Danai reads to Ash and the story unfolds in the speech bubble — Ash has to be in the bedroom with you first (call him or carry him in). Both earn joy, bond and a coin.</p></div>
     <div class="help-card"><h3><span>🪙</span>Treat coins &amp; the market</h3><p>Earn coins by caring for Ash, playing, taking snapshots, collecting finished daily moments and levelling up your bond. Spend them on pantry food, toys and furniture in the Market.</p></div>
     <div class="help-card"><h3><span>🛋️</span>Furniture bonuses</h3><p>Furniture is placed in its 3D room automatically when bought. Each piece adds a small perk — slower need decay, richer naps, more joy from play, herbs on the kitchen sill or extra coins from meals. Put pieces away if you prefer a simpler room.</p></div>
     <div class="help-card"><h3><span>📸</span>Snapshots</h3><p>The camera button in the corner of the room saves a snapshot of the 3D scene to the album, along with any furniture you have placed. The album also keeps a list of memories you have unlocked.</p></div>
-    <div class="help-card"><h3><span>💾</span>Your home &amp; sharing</h3><p>Your progress is saved in this browser under the name <b>${escapeHtml(CAT_NAME)}</b>, so you can close the tab and come back. Share this page's link with a friend and they get their own little home to look after.</p><div class="settings-row"><button class="btn btn-paper" type="button" data-action="share">Copy share link</button><button class="btn btn-paper" type="button" data-action="toggle-sound">${state.settings.sound ? 'Sound: on' : 'Sound: off'}</button></div></div>
-    <div class="help-card danger"><h3><span>🧹</span>Start over</h3><p>This erases Ash's home, the snapshots, furniture and coins saved in this browser and begins a brand-new home.</p><button class="btn btn-ghost" type="button" data-action="reset-game" id="resetBtn">Reset this home</button></div>`;
+    <div class="help-card"><h3><span>💾</span>Your home &amp; sharing</h3><p>Your progress is saved in this browser under the name <b>${escapeHtml(CAT_NAME)}</b>, so you can close the tab and come back. Share this page's link with a friend and they get their own little home to look after.</p><p>The <b>⏸ pause button</b> in the top bar freezes time — the clock, naps, cooldowns and Ash's needs all stand still until you press play again (you can still cuddle, feed and play while paused). The <b>↺ restart button</b> next to it starts the whole game over; it always asks for confirmation first and lists everything that will be erased.</p><div class="settings-row"><button class="btn btn-paper" type="button" data-action="share">Copy share link</button><button class="btn btn-paper" type="button" data-action="toggle-sound">${state.settings.sound ? 'Sound: on' : 'Sound: off'}</button></div></div>
+    <div class="help-card danger"><h3><span>🧹</span>Start over</h3><p>This erases Ash's home, the snapshots, furniture and coins saved in this browser and begins a brand-new home. You will be asked to confirm first.</p><button class="btn btn-ghost" type="button" data-action="reset-game" id="resetBtn">Restart the game…</button></div>`;
 }
 
 /* ---------------- rendering: picker ---------------- */
@@ -1422,7 +1797,7 @@ function openPicker({ title, eyebrow, note, options }) {
   el.querySelector('.close-btn').addEventListener('click', () => closeOverlay(el));
 }
 
-/* ---------------- settings, music packs & Danai's look ---------------- */
+/* ---------------- settings, music packs & Danai’s look ---------------- */
 
 let musicOn = false;
 let toastSeq = 0;
@@ -1446,7 +1821,7 @@ function normaliseLook(look) {
   return out;
 }
 
-/* Paints a copy of the welcome-card illustration (and the wardrobe preview) to match Danai's look. */
+/* Paints a copy of the welcome-card illustration (and the wardrobe preview) to match Danai’s look. */
 function paintDanaiSvg(svg) {
   if (!svg) return;
   const look = normaliseLook(state.danai);
@@ -1462,10 +1837,10 @@ function paintDanaiSvg(svg) {
   s.setProperty('--d-top-deep', shadeHex(top, -0.24));
   s.setProperty('--d-bottom', bottom.hex);
   s.setProperty('--d-bottom-b', shadeHex(bottom.hex, 0.13));
-  s.setProperty('--d-stripe', bottom.stripe || '#8fb9d9');
-  s.setProperty('--d-acc', acc.hex || '#2f7dbb');
+  s.setProperty('--d-stripe', bottom.stripe || '#fff5fa');
+  s.setProperty('--d-acc', acc.hex || '#ff3d6e');
   svg.dataset.hair = look.hair;
-  svg.dataset.acc = ['glasses', 'flower', 'headscarf', 'sunhat', 'hoops', 'none'].includes(look.accessory) ? look.accessory : 'band';
+  svg.dataset.acc = ['glasses', 'flower', 'headscarf', 'sunhat', 'hoops', 'none', 'bow'].includes(look.accessory) ? look.accessory : 'band';
   svg.dataset.top = look.top;
 }
 function applyDanaiLookToWelcome() { document.querySelectorAll('svg.ws-danai').forEach(paintDanaiSvg); }
@@ -1488,7 +1863,7 @@ function setDanaiLookPart(group, id) {
 /* Put an outfit on Ash (or take it off). Outfits are bought in the market, then chosen here or at the wardrobe. */
 function equipCatWear(id) {
   if (id !== 'none' && !(ITEM_BY_ID[id] && ITEM_BY_ID[id].catWear)) return;
-  if (id === 'none' && state.catWear === 'none') { showToast(`${CAT_NAME} is already in his everyday tabby coat.`, 'paw'); return; }
+  if (id === 'none' && state.catWear === 'none') { showToast(`${CAT_NAME} is already in his everyday grey coat.`, 'paw'); return; }
   if (id !== 'none' && !state.furniture.includes(id)) {
     showToast(`${ITEM_BY_ID[id].name} isn't in Ash's wardrobe yet — pick it up from the Market's "Ash's wardrobe" tab.`, 'coin');
     return;
@@ -1519,8 +1894,8 @@ const LOOK_GROUPS = [
   { key: 'skin', label: 'Skin tone' },
   { key: 'hair', label: 'Hairstyle' },
   { key: 'hairColor', label: 'Hair colour' },
-  { key: 'top', label: 'Cardigan' },
-  { key: 'bottom', label: 'Trousers' },
+  { key: 'top', label: 'Top' },
+  { key: 'bottom', label: 'Skirt' },
   { key: 'accessory', label: 'Accessory' },
 ];
 
@@ -1536,7 +1911,7 @@ function catLookOf() {
   return { fur: catLookValue('fur', l.fur), eyes: catLookValue('eyes', l.eyes), nose: catLookValue('nose', l.nose) };
 }
 
-/* One-line description of Ash's look for his card, e.g. "Snow lynx · sea blue eyes · rose pink nose". */
+/* One-line description of Ash's look for his card, e.g. "Ash cinnamon tabby · olive-green eyes · terracotta nose". */
 function catLookLine() {
   const look = catLookOf();
   const name = (grp) => (CAT_LOOKS[grp].find((o) => o.id === look[grp]) || {}).name || '';
@@ -1621,7 +1996,7 @@ function refreshDanaiCustomiser() {
     const wid = state.catWear || 'none';
     const item = ITEM_BY_ID[wid];
     const owned = wid === 'none' || state.furniture.includes(wid);
-    outfitLine.textContent = wid === 'none' ? 'Wearing nothing — just his own sleek coat' : `Wearing: ${item ? item.name : wid}${owned ? '' : ' (preview — not bought yet)'}`;
+    outfitLine.textContent = wid === 'none' ? 'Wearing nothing — just his soft grey coat' : `Wearing: ${item ? item.name : wid}${owned ? '' : ' (preview — not bought yet)'}`;
   }
   paintDanaiSvg(el.querySelector('.danai-preview'));
   syncWardrobeTabs(el);
@@ -1654,7 +2029,7 @@ function danaiPreviewHtml() {
 }
 
 /* The wardrobe is split into two tabs so the two looks never get mixed up:
-   "Danai's look" (her hair, clothes and accessories) and "Ash's look" (Ash's coat, eyes, nose, outfits). */
+   "Danai’s look" (her hair, clothes and accessories) and "Ash's look" (Ash's coat, eyes, nose, outfits). */
 let wardrobeTab = 'danai';
 
 function syncWardrobeTabs(el) {
@@ -1708,7 +2083,7 @@ function openDanaiCustomiser(tab) {
           <div class="look-group look-wear look-wear-top look-catlook" role="group" aria-label="Ash's look">
             <div class="look-head"><span class="look-title">Ash's coat, eyes &amp; nose</span><span class="ash-look-preview" id="ashLookPreview" aria-hidden="true">${catSvg(catLookOf())}</span></div>
             <div class="cat-look-groups">${catLookChipsHtml()}</div>
-            <p class="danai-hint">Pick Ash's coat, eyes and nose — he changes in the room straight away. His cinnamon tabby coat, olive eyes and terracotta nose are his own everyday look.</p>
+            <p class="danai-hint">Pick Ash's coat, eyes and nose — he changes in the room straight away. His warm cinnamon coat, olive-green eyes and terracotta nose are his own everyday look.</p>
           </div>
           <div class="look-group look-wear" role="group" aria-label="Ash's outfits">
             <div class="look-head"><span class="look-title">Dress Ash</span><button class="look-more" type="button" data-action="open-shop" data-arg="wear">Get more outfits →</button></div>
@@ -1736,7 +2111,7 @@ function openSettings() {
     <div class="sheet-head"><div><p class="eyebrow">Settings</p><h2>Sound &amp; volume</h2></div><button class="close-btn" type="button" data-action="close-overlay" aria-label="Close"></button></div>
     <div class="sheet-body">
       <div class="settings-toggle-row"><span><b>All sound</b><small>Purrs, paw steps, doors and music</small></span><button class="toggle-pill${state.settings.sound ? ' is-on' : ''}" type="button" data-action="toggle-sound" id="settingsSoundToggle" aria-pressed="${state.settings.sound ? 'true' : 'false'}">${state.settings.sound ? 'On' : 'Off'}</button></div>
-      <div class="vol-list">${slider('master', 'Master', 'Everything together')}${slider('sfx', 'Effects', 'Meows, crunches, bubbles, doors')}${slider('music', 'Music', 'The record player')}${slider('ambient', 'Ambience', 'Sea breeze in the background')}</div>
+      <div class="vol-list">${slider('master', 'Master', 'Everything together')}${slider('sfx', 'Effects', 'Meows, crunches, bubbles, doors')}${slider('music', 'Music', 'The record player')}${slider('ambient', 'Ambience', 'Soft breeze in the background')}</div>
       <p class="picker-note">Every sound is synthesised live in your browser — nothing is downloaded. Start the record player in the living room, then choose a record from it or from the dock button.</p>
     </div>
   </div>`;
@@ -1898,7 +2273,7 @@ function waterBowl() {
   if (state.needs.water >= 98 && state.bowls.water > 0.8) { showBubble('The water bowl is already fresh and full.'); return; }
   if (tooSoon('water', 5000)) return;
   bringAshHere();
-  const gain = 34 * (1 + fxTotals().waterBonus);
+  const gain = 46 * (1 + fxTotals().waterBonus);
   state.needs.water = clamp(state.needs.water + gain);
   state.bowls.water = 1;
   state.coins += 1;
@@ -1947,7 +2322,7 @@ function petCat(mult = 1, quiet = false) {
   bumpQuest('pets', 1);
   saveState(); sound('purr');
   // Proper cuddles happen on the furniture: Ash hops up and Danai climbs up and sits beside him —
-  // the blue sofa in the living room, the big bed in the bedroom. In the other rooms (or the fallback
+  // the blush sofa in the living room, the big bed in the bedroom. In the other rooms (or the fallback
   // view) it is a big standing cuddle where Ash already is.
   const onSofa = mult > 1 && currentRoom === 'living';
   const onBed = mult > 1 && currentRoom === 'bedroom';
@@ -1970,7 +2345,7 @@ function brushCat() {
   if (tooSoon('brush', 9000)) return;
   if (state.needs.coat >= 97) { showBubble(rand(LINES.brushDone)); return; }
   bringAshHere();
-  state.needs.coat = clamp(state.needs.coat + 42);
+  state.needs.coat = clamp(state.needs.coat + 46);
   state.needs.joy = clamp(state.needs.joy + 5);
   state.coins += 2;
   state.counters.brushes++;
@@ -1989,7 +2364,7 @@ function washCat() {
   cancelTreatToss(true);
   if (isNapping()) { showBubble(`Shhh… ${escapeHtml(CAT_NAME)} is asleep. Bath time can wait.`); return; }
   if (tooSoon('wash', 12000)) return;
-  if (state.needs.clean >= 97 && state.needs.coat >= 97) { showBubble(`${escapeHtml(CAT_NAME)} is already squeaky clean and smells of olive-oil soap.`); return; }
+  if (state.needs.clean >= 97 && state.needs.coat >= 97) { showBubble(`${escapeHtml(CAT_NAME)} is already squeaky clean and smells of bubblegum soap.`); return; }
   bringAshHere();
   const dirt = state.needs.clean < 45 ? 'heavy' : state.needs.clean < 78 ? 'medium' : 'light';
   if (diorama) { try { diorama.goTo('wash'); diorama.danaiDo('wash'); } catch (e) { /* ignore */ } }
@@ -2006,8 +2381,9 @@ function washCat() {
         return;
       }
       const fx = fxTotals();
-      state.needs.coat = clamp(state.needs.coat + 22 + fx.washBonus);
-      state.needs.clean = clamp(state.needs.clean + 30);
+      // a finished bath always leaves Ash properly clean (at least 88); an abandoned one only helps a little
+      state.needs.coat = clamp(state.needs.coat + 24 + fx.washBonus);
+      state.needs.clean = clamp(Math.max(state.needs.clean + (completed ? 48 : 30), completed ? 88 : 0));
       state.needs.joy = clamp(state.needs.joy + 6 + fx.washJoy);
       const coins = 1 + fx.washCoins + (completed ? bonus : 0);
       state.coins += coins;
@@ -2061,7 +2437,9 @@ function cleanLitter() {
       // a round that was played to the end (all clumps found, or out of scoops) starts the rest period
       if (!cancelled) state.cooldown.litter = Date.now() + LITTER_COOLDOWN_MS;
       const full = !cancelled && perfect;
-      const gain = full ? 42 : Math.round(42 * clamp(Number(score) || 0, 0, 1) * (cancelled ? 0.6 : 1));
+      const litBefore = state.needs.litter ?? 86;
+      // a perfect round always leaves the tray fresh (at least 92); a partial round freshens it by how many clumps were found
+      const gain = full ? Math.max(46, 92 - litBefore) : Math.round(46 * clamp(Number(score) || 0, 0, 1) * (cancelled ? 0.6 : 1));
       if (gain < 3) {
         showBubble(cancelled
           ? `Scooping paused — the tray is still waiting. ${name} supervises from a distance.`
@@ -2101,7 +2479,7 @@ function cleanLitter() {
    through the blue door instead. */
 /* ----- carrying Ash -----
    Ash never wanders off on his own and never teleports into bed. The player picks him up in the room
-   he is in, carries him (he rides in Danai's arms through rooms too) and sets him down or tucks him
+   he is in, carries him (he rides in Danai’s arms through rooms too) and sets him down or tucks him
    into his bed. Any activity that needs him on the floor drops him first via bringAshHere(). */
 function dropCarry() {
   if (!state.carrying) return false;
@@ -2145,7 +2523,7 @@ function putDownAsh() {
 /* Ash is in another room but Danai wants to pet / feed / wash him here: the cat flap lifts and he slips in.
    Returns true if he had to be fetched. Does nothing while he is asleep. */
 function bringAshHere(spot) {
-  dropCarry();                       // any activity sets him down from Danai's arms first
+  dropCarry();                       // any activity sets him down from Danai’s arms first
   if (state.catRoom === currentRoom) return false;
   if (isNapping()) return false;
   state.catRoom = currentRoom;
@@ -2157,7 +2535,7 @@ function bringAshHere(spot) {
 
 function callAsh() {
   if ((chase && chase.active) || tossMode) return;
-  if (state.carrying) { showBubble(`${escapeHtml(CAT_NAME)} is already snuggled in Danai's arms.`, 2200); return; }
+  if (state.carrying) { showBubble(`${escapeHtml(CAT_NAME)} is already snuggled in Danai’s arms.`, 2200); return; }
   if (isNapping() && state.catRoom !== currentRoom) { showBubble(`Shhh… ${escapeHtml(CAT_NAME)} is fast asleep in the bedroom. He'll come when he wakes up.`, 3000); return; }
   if (isNapping()) { showBubble(`Shhh… ${escapeHtml(CAT_NAME)} is fast asleep. Wake him first and he will come running.`, 3000); return; }
   if (tooSoon('callAsh', 1600)) return;
@@ -2176,7 +2554,7 @@ function callAsh() {
     showBubble(`Danai calls “${escapeHtml(CAT_NAME)}, pspsps!” — the little cat flap lifts and in he trots.`, 3400);
   } else if (res === 'coming') {
     sound('meow');
-    showBubble(`“${escapeHtml(CAT_NAME)}! Come here, kitty.” He trots straight over to Danai's feet.`, 2800);
+    showBubble(`“${escapeHtml(CAT_NAME)}! Come here, kitty.” He trots straight over to Danai’s feet.`, 2800);
   } else {
     sound('purr');
     showBubble(`${escapeHtml(CAT_NAME)} is already right beside Danai, tail up.`, 2400);
@@ -2502,7 +2880,7 @@ function toggleSound() {
   saveState(); renderSoundButton(); refreshSettingsUI(); if (!$('#helpOverlay').hidden) renderHelp();
 }
 
-/* The browser only lets audio start after a tap or click — this unlocks sound, the sea ambience and the volume buses. */
+/* The browser only lets audio start after a tap or click — this unlocks sound, the background ambience and the volume buses. */
 function unlockAudio() {
   const ctx = audioSetup(); if (!ctx) return;
   try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) { /* ignore */ }
@@ -2513,12 +2891,124 @@ function unlockAudio() {
 async function shareGame() {
   const url = location.href;
   try {
-    if (navigator.share) { await navigator.share({ title: "Danai's Cat House", text: `Come and look after Ash the tabby with me in this cozy 3D flat!`, url }); return; }
+    if (navigator.share) { await navigator.share({ title: "Danai’s Cat House", text: `Come and look after Ash, my cinnamon tabby with olive-green eyes, in our cozy Greek island flat!`, url }); return; }
     await navigator.clipboard.writeText(url);
     showToast('Share link copied — send it to a friend!', 'heart');
   } catch (e) {
-    window.prompt('Copy this link to share Danai\'s Cat House:', url);
+    window.prompt('Copy this link to share Rin\'s Cozy Flat:', url);
   }
+}
+
+/* ---------------- pause time ---------------- */
+
+/* Keeps the top-bar pause button in sync with state.paused (icon shows the action: pause bars while
+   time runs, a play triangle while it is frozen). Only touches the DOM when the mode actually changes. */
+function updatePauseButton() {
+  const btn = $('#pauseBtn'); if (!btn) return;
+  const on = !!state.paused;
+  const key = on ? 'paused' : 'running';
+  if (btn.dataset.pauseState !== key) {
+    btn.dataset.pauseState = key;
+    btn.innerHTML = on ? PLAY_ICON : PAUSE_ICON;
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const label = on ? 'Resume time — let the clock, naps and needs run again' : 'Pause time — freeze the clock and Ash’s needs';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+}
+
+/* Freezes (or resumes) the passage of time. While paused, tick() skips the whole needs/clock/nap block;
+   on resume every absolute deadline (nap end, action cooldowns, litter rest) is pushed forward by the
+   length of the pause, so nothing jumps or expires while time stood still. Petting, feeding and playing
+   still work while paused — the needs simply stay where they are afterwards. */
+function setPaused(on, announce = true) {
+  const next = !!on;
+  const now = Date.now();
+  if (next === !!state.paused) { updatePauseButton(); return; }
+  if (next) {
+    state.paused = true;
+    state.pausedAt = now;
+  } else {
+    const frozenFrom = Number(state.pausedAt) || now;
+    const frozen = clamp(now - frozenFrom, 0, 4 * 60 * 60 * 1000);
+    shiftFrozenTimers(frozen, frozenFrom);
+    state.paused = false;
+    state.pausedAt = 0;
+    state.lastTick = now;
+  }
+  lastFrame = now;
+  lastSave = now;
+  saveState();
+  updatePauseButton();
+  updateHUD();
+  if (announce) showToast(next ? 'Time paused — Ash will wait right here for you.' : 'Time flows again — back to the cozy day.', next ? 'moon' : 'sun');
+}
+
+/* ---------------- need reminders ---------------- */
+
+/* Calm reminders (one toast per need per dip): fires when a need drops into 'critical', and re-arms
+   as soon as the need climbs back above LOW. Module-level on purpose: a reload may remind once more. */
+const NEED_ALERTS = {
+  hunger: { icon: 'bowl', text: `${CAT_NAME} is starving — serve dinner in the kitchen!` },
+  water: { icon: 'drop', text: `${CAT_NAME} is so thirsty — top up the water bowl in the kitchen!` },
+  joy: { icon: 'feather', text: `${CAT_NAME} is bored stiff — play or cuddle in the living room!` },
+  energy: { icon: 'moon', text: `${CAT_NAME} is worn out — carry him to bed for a nap!` },
+  coat: { icon: 'brush', text: `${CAT_NAME}'s coat is scruffy — give him a good brush!` },
+  clean: { icon: 'bubbles', text: `${CAT_NAME} really needs a wash — bubble bath time!` },
+  litter: { icon: 'sponge', text: 'The litter tray smells — scoop it in the bathroom!' },
+};
+function checkNeedAlerts() {
+  for (const nd of NEEDS) {
+    const raw = Number(state.needs[nd.key]) || 0;
+    if (raw < URGENT) {
+      if (!alerted[nd.key]) {
+        alerted[nd.key] = true;
+        const a = NEED_ALERTS[nd.key];
+        if (a) showToast(a.text, a.icon);
+      }
+    } else if (raw > LOW) {
+      delete alerted[nd.key];
+    }
+  }
+}
+
+/* ---------------- restart with a warning ---------------- */
+
+/* Builds the "Reset everything?" dialog and opens it on top of whatever is open (help sheet, usually).
+   Nothing is erased until the player presses the destructive "Reset everything" button
+   (data-action="confirm-reset"), which is the only caller of resetGame(). */
+function openResetConfirm() {
+  existingClose('resetOverlay');
+  const items = [
+    ['paw', 'Ash’s home', 'His rooms, his needs and everything you have built up together'],
+    ['shop', 'Furniture & market finds', 'Placed furniture, pantry food, toys and outfits'],
+    ['heart', 'Treat coins & bond', 'Every coin earned and every bond level reached'],
+    ['album', 'Snapshots & memories', 'All saved photos and unlocked memories'],
+    ['wardrobe', 'Danai’s outfit', 'Her hair, clothes, accessories and saved look'],
+    ['sparkle', 'Danny & his chickpea soup', 'The visitor, his gift and whether the soup has been eaten yet'],
+    ['sun', 'Daily moments', 'Today’s moments, quest progress and counters'],
+    ['settings', 'Settings', 'Sound, volume levels and the chosen record'],
+  ];
+  const el = document.createElement('div');
+  el.className = 'overlay reset-overlay'; el.id = 'resetOverlay';
+  el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'resetTitle'); el.setAttribute('aria-describedby', 'resetLead');
+  el.innerHTML = `<div class="sheet sheet-reset">
+    <div class="sheet-head"><div><p class="eyebrow">Restart the game</p><h2 id="resetTitle">Reset everything?</h2></div><button class="close-btn" type="button" data-action="close-overlay" aria-label="Close"></button></div>
+    <div class="sheet-body">
+      <p class="reset-lead" id="resetLead"><b>Everything will be permanently reset.</b> This erases all progress saved in this browser and starts a brand-new flat for ${escapeHtml(CAT_NAME)}. It cannot be undone.</p>
+      <ul class="reset-list">
+        ${items.map(([icon, title, sub]) => `<li><span class="reset-ico" aria-hidden="true">${ICONS[icon] || ICONS.paw}</span><span><b>${title}</b><small>${sub}</small></span></li>`).join('')}
+      </ul>
+      <div class="reset-actions">
+        <button class="btn btn-paper" type="button" data-action="close-overlay" data-autofocus>Cancel</button>
+        <button class="btn btn-danger" type="button" data-action="confirm-reset">Reset everything</button>
+      </div>
+      <p class="reset-note">Changed your mind? <b>Cancel</b> keeps your home exactly as it is.</p>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  openOverlay(el);
 }
 
 function resetGame() {
@@ -2526,10 +3016,17 @@ function resetGame() {
   if (chase) endPlayRound({ silent: true });
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
   tossMode = false;
-  state = freshState(); state.totalMinutes = 510;
+  clearTimeout(visitorRingTimer); visitorRingTimer = 0;
+  visitorNudges = 0; visitorNudgeAt = 0;
+  if (diorama) { try { diorama.visitorLeave(); diorama.setSoup(false); } catch (e) { /* ignore */ } }
+  const oldBowl = document.getElementById('soupBowl'); if (oldBowl) oldBowl.remove();
+  state = freshState(); state.totalMinutes = 510; state.paused = false; state.pausedAt = 0;
   currentRoom = 'living';
   overlayStack.forEach((o) => { o.hidden = true; if (DYNAMIC_OVERLAYS.includes(o.id)) o.remove(); });
   overlayStack = [];
+  for (const k of Object.keys(alerted)) delete alerted[k];
+  lastDockSig = ''; lastHotspotSig = ''; lastClockIcon = ''; lastAppliedPhase = ''; lastDaySeen = 1;
+  lastFrame = Date.now(); lastSave = Date.now();
   musicOn = false; stopMusic();
   document.body.style.overflow = '';
   $('#welcomeOverlay').hidden = false; overlayStack = [$('#welcomeOverlay')]; document.body.style.overflow = 'hidden';
@@ -2580,15 +3077,18 @@ function handleAction(action, arg, el) {
     case 'music-pack': chooseMusicPack(arg); break;
     case 'music-power': setMusicPower(!musicOn); break;
     case 'share': shareGame(); break;
-    case 'reset-game': {
-      if (el.dataset.confirm === '1') { resetGame(); }
-      else { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase everything'; el.style.background = 'rgba(221,106,79,.2)'; showToast('Tap "Reset this home" once more to confirm.'); }
-      break;
-    }
+    case 'pause-time': setPaused(!state.paused); break;
+    case 'open-reset': case 'reset-game': openResetConfirm(); break;
+    case 'confirm-reset': resetGame(); break;
     case 'take-photo': takePhoto(); break;
     case 'pet-cat': case 'pet': petCat(1); break;
     case 'cuddle': petCat(2.2); break;
     case 'talk-danai': talkToDanai(); break;
+    case 'visitor-invite': inviteVisitor(); break;
+    case 'visitor-decline': declineVisitor(); break;
+    case 'visitor-reply': visitorReply(); break;
+    case 'visitor-talk': openVisitorChat(); break;
+    case 'eat-soup': eatSoup(); break;
     case 'window': windowWatch(); break;
     case 'feed': openFeedPicker(); break;
     case 'water': waterBowl(); break;
@@ -2858,7 +3358,7 @@ function autoFollowDanai(id) {
 /* Changing rooms (Danai moves; Ash stays where he is unless he is already here).
    The stage fades for a moment while Danai steps out through the blue door, then the new room
    appears with Danai stepping through its door. Ash is only shown in the room he is actually in:
-   if he is elsewhere the room is just Danai's, and the Call Ash button brings him through the cat flap. */
+   if he is elsewhere the room is just Danai’s, and the Call Ash button brings him through the cat flap. */
 function switchRoom(id, after) {
   if (!ROOMS[id] || id === currentRoom) return;
   if (chase) endPlayRound({ silent: true });
@@ -2867,7 +3367,7 @@ function switchRoom(id, after) {
   clearTimeout(autoFollowTimer); autoFollowTimer = 0;       // the player's choice wins over a follow swap in flight
   currentRoom = id;
   state.room = id;
-  // a carried Ash comes along in Danai's arms; otherwise he stays in the room you left him in
+  // a carried Ash comes along in Danai’s arms; otherwise he stays in the room you left him in
   if (state.carrying) state.catRoom = id;
   document.querySelectorAll('.room-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.arg === id ? 'true' : 'false'));
   if (!state.quests.roomsToday.includes(id)) {
@@ -2924,23 +3424,31 @@ function tick() {
   const now = Date.now();
   const dt = clamp(now - lastFrame, 0, 5000); lastFrame = now;
   if (state.onboarded) {
-    const mins = dt / 60000;
-    state.totalMinutes += (dt / 96000) * 60;
-    if (isNapping()) {
-      state.needs.energy = clamp(state.needs.energy + (dt / 1000) * 2.55 * (1 + fxTotals().napBonus));
-      if (now >= state.napUntil) { state.napUntil = 0; wakeCat(false); }
-    } else {
-      const mult = 1 - fxTotals().slowDecay;
-      const dh = mins * 0.5 * mult; const dw = mins * 0.58 * mult; const dj = mins * 0.46 * mult; const de = mins * 0.3 * mult; const dc = mins * 0.26 * mult;
-      state.needs.hunger = clamp(state.needs.hunger - dh);
-      state.needs.water = clamp(state.needs.water - dw);
-      state.needs.joy = clamp(state.needs.joy - dj);
-      state.needs.energy = clamp(state.needs.energy - de);
-      state.needs.coat = clamp(state.needs.coat - dc);
-      state.needs.clean = clamp(state.needs.clean - mins * 0.24 * mult);
-      state.needs.litter = clamp((state.needs.litter ?? 86) - mins * 0.5 * mult);
-      state.bowls.food = clamp(state.bowls.food - dh / 46, 0, 1);
-      state.bowls.water = clamp(state.bowls.water - dw / 46, 0, 1);
+    // While paused nothing in here moves: the clock (totalMinutes), every need, the bowls and naps all stay
+    // exactly where they are. lastFrame is still refreshed above, so resuming never produces a time jump.
+    if (!state.paused) {
+      const mins = dt / 60000;
+      state.totalMinutes += (dt / 96000) * 60;
+      // Danny stays for about an in-game hour after the gift, then says goodbye and heads home
+      if (state.visitor.status === 'gifted' && !state.visitor.left && state.totalMinutes >= (state.visitor.leaveAt || 0)) dismissVisitor();
+      // gentle reminders while he is still waiting for a chat (at most two, seven seconds apart-ish)
+      if (visitorWaiting() && visitorNudges < 2 && visitorNudgeAt && now >= visitorNudgeAt) {
+        visitorNudges++;
+        visitorNudgeAt = now + 55000;
+        showToast(currentRoom === 'living' ? 'Danny is waiting with a gift — tap the pulsing “Talk to Danny” heart to say hi.' : 'Danny is waiting in the living room with a gift — head over and tap him to say hi.', 'heart');
+      }
+      if (isNapping()) {
+        state.needs.energy = clamp(state.needs.energy + (dt / 1000) * 2.55 * (1 + fxTotals().napBonus));
+        if (now >= state.napUntil) { state.napUntil = 0; wakeCat(false); }
+      } else {
+        const mult = 1 - fxTotals().slowDecay;
+        for (const nd of NEEDS) {
+          const rate = DECAY[nd.key] ?? 0.4;
+          state.needs[nd.key] = clamp((state.needs[nd.key] ?? 80) - mins * rate * mult);
+        }
+        state.bowls.food = clamp(state.bowls.food - mins * DECAY.hunger * mult * BOWL_DRAIN.food, 0, 1);
+        state.bowls.water = clamp(state.bowls.water - mins * DECAY.water * mult * BOWL_DRAIN.water, 0, 1);
+      }
     }
     // Ash no longer wanders between rooms on his own: he stays in whichever room you left him in
     // (saved in state.catRoom) until you call him with Call Ash, carry him through the door, or go and
@@ -2948,6 +3456,11 @@ function tick() {
     if (state.actionMood && state.actionMood.until <= now) { state.actionMood = null; renderDockIfIdle(); }
     if (dayNow() !== lastDaySeen) {
       lastDaySeen = dayNow();
+      if (state.visitor.status === 'ringing' || state.visitor.status === 'declined') {
+        const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov);
+        state.visitor.status = 'none'; state.visitor.rangAgain = false;
+        planVisitorRing(9000);
+      }
       ensureDaily(); renderCarePanel();
       showToast(`A new day in the flat — Day ${dayNow()}. Fresh daily moments are ready!`, 'sun');
     }
@@ -2971,8 +3484,9 @@ function startFromWelcome() {
   setupChrome(); renderCarePanel(); renderStage(); updateHUD();
   applyLookEverywhere(true);
   saveState();
+  planVisitorRing(state.visitor.status === 'declined' ? 45000 : 6500);
   setTimeout(() => {
-    showBubble(`<b>Welcome home!</b> Danai here. This is Ash — a cinnamon tabby with a white chin and very strong dinner opinions. Try the rooms on the left; the kitchen is just a click away, and you can click Ash for a fuss anytime. Watch me potter about — I water, sweep and cook, and Ash supervises.`, 7600);
+    showBubble(`<b>Welcome home!</b> Danai here. This is Ash — a cinnamon tabby with olive-green eyes and very strong dinner opinions. Try the rooms on the left; the kitchen is just a click away, and you can click Ash for a fuss anytime. Watch me potter about — I game at my PC, water the olive tree, sweep and cook, and Ash supervises.`, 7600);
   }, 500);
 }
 
@@ -3008,6 +3522,10 @@ function boot() {
   $('#mouseBoard').addEventListener('click', onMouseHoleClick);
 
   if (state.onboarded) {
+    if (state.visitor.status === 'ringing') state.visitor.status = 'none';
+    if (visitorPresent() && diorama) { try { diorama.visitorCome(); } catch (e) { /* ignore */ } }
+    if (visitorWaiting()) { visitorNudges = 0; visitorNudgeAt = Date.now() + 7000; }
+    if (state.visitor.status === 'none' || (state.visitor.status === 'declined' && !state.visitor.rangAgain)) planVisitorRing(state.visitor.status === 'declined' ? 20000 : 10000);
     setTimeout(() => {
       if (state.returnedAfterAway) showBubble(rand(LINES.welcomeBack), 4800);
       else showBubble(`${phaseInfo().greeting}! ${rand(LINES.welcomeBack)}`, 4200);

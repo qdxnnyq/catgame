@@ -117,6 +117,11 @@ export const FURNITURE = [
     effect: ['Photos earn +2 coins'], fx: { photoBonus: 2 },
   },
   {
+    id: 'kitty-plush', name: 'Evil-eye charm basket', price: 40, room: 'living', tone: 'furniture',
+    note: 'A woven basket of blue mati charms and little bells to keep the evil eye away from Ash.',
+    effect: ['Needs drift 6% slower'], fx: { slowDecay: 0.06 },
+  },
+  {
     id: 'treat-jar', name: 'Fish biscuit treat jar', price: 38, room: 'kitchen', tone: 'furniture',
     note: 'Little fish-shaped biscuits in a glass jar. The rustle is unmistakable.',
     effect: ['Treats give +8 joy'], fx: { treatBonus: 8 },
@@ -183,7 +188,7 @@ export const FURNITURE = [
   },
   {
     id: 'wear-flower', name: 'Bougainvillea collar', price: 34, tone: 'wear', catWear: true,
-    note: 'A collar threaded with bright pink bougainvillea blossoms, straight off the courtyard wall.',
+    note: 'A collar threaded with bright bougainvillea blossoms, straight off the courtyard wall.',
     effect: ['Dress-up outfit', 'Wear it from the wardrobe'],
   },
   {
@@ -341,6 +346,7 @@ export const DANAI_LOOKS = {
     { id: 'honey', name: 'Honey brown', hex: '#9c6c3c' },
     { id: 'auburn', name: 'Auburn', hex: '#8a3a22' },
     { id: 'silver', name: 'Sea silver', hex: '#b8b4ac' },
+    { id: 'black', name: 'Jet black', hex: '#17151b' },
   ],
   hair: [
     { id: 'bun', name: 'Top bun' },
@@ -360,6 +366,7 @@ export const DANAI_LOOKS = {
     { id: 'linen', name: 'Whitewashed linen', hex: '#efe6d6' },
     { id: 'plum', name: 'Plum wine', hex: '#6a3d6b' },
     { id: 'sage', name: 'Sage green', hex: '#8aa585' },
+    { id: 'pink', name: 'Petal pink', hex: '#f58fb4' },
   ],
   bottom: [
     { id: 'cream', name: 'Cream + blue stripe', hex: '#e9e2d3', stripe: '#8fb9d9' },
@@ -381,7 +388,7 @@ export const DANAI_LOOKS = {
   ],
 };
 
-export const DANAI_DEFAULT_LOOK = { skin: 'olive', hair: 'bun', hairColor: 'espresso', top: 'aegean', bottom: 'cream', accessory: 'scarfBlue' };
+export const DANAI_DEFAULT_LOOK = { skin: 'olive', hair: 'long', hairColor: 'black', top: 'pink', bottom: 'charcoal', accessory: 'hoops' };
 
 export function danaiLookValue(group, id) {
   const list = DANAI_LOOKS[group] || [];

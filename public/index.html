@@ -57,6 +57,8 @@
         </div>
 
         <div class="top-actions">
+          <button class="icon-btn" type="button" id="pauseBtn" data-action="pause-time" aria-label="Pause time" aria-pressed="false" title="Pause time"></button>
+          <button class="icon-btn" type="button" id="restartBtn" data-action="open-reset" aria-label="Restart the game and reset everything" title="Restart the game — reset everything"></button>
           <button class="icon-btn" type="button" id="settingsBtn" data-action="open-settings" aria-label="Sound &amp; volume settings" title="Sound &amp; volume settings"></button>
           <button class="icon-btn" type="button" id="soundBtn" data-action="toggle-sound" aria-label="Mute sound" title="Sound on/off"></button>
           <button class="btn btn-paper" type="button" data-action="open-album">
@@ -109,6 +111,7 @@
               <div class="stage-head" id="stageHead">
                 <span class="stage-pill" id="roomPill">Living room</span>
                 <span class="stage-pill stage-pill-soft" id="phasePill">Daytime</span>
+                <span class="stage-pill paused-pill" id="pausedPill" role="status" hidden>⏸ Paused — time is standing still</span>
               </div>
 
               <button class="camera-btn" type="button" data-action="take-photo" aria-label="Take a snapshot" title="Take a snapshot">
@@ -150,7 +153,7 @@
     <div class="overlay welcome-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
       <div class="welcome-card">
         <div class="welcome-art">
-          <svg class="welcome-scene ws-danai" data-hair="bun" data-acc="band" viewBox="0 0 520 600" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Danai in a blue cardigan pets Ash, a cinnamon tabby with olive-green eyes and a white chin, in a whitewashed Greek room with a blue window, an olive tree in a terracotta pot and an evil-eye charm.">
+          <svg class="welcome-scene ws-danai" data-hair="long" data-acc="hoops" data-top="pink" viewBox="0 0 520 600" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Danai, with long black hair, a pink knit sweater and black trainers with paint drips, pets Ash, a cinnamon tabby with olive-green eyes and a white chin, in a whitewashed Greek room with a blue window, an olive tree in a terracotta pot and an evil-eye charm.">
             <defs>
               <pattern id="wsKey" width="44" height="46" patternUnits="userSpaceOnUse">
                 <path d="M8 36 H34 V14 H16 V26 H25" fill="none" stroke="#fdf8ee" stroke-width="5"/>
@@ -220,25 +223,58 @@
             <g class="wsd">
               <ellipse cx="152" cy="508" rx="58" ry="8" fill="rgba(60,30,20,.18)"/>
               <!-- hairstyle variants: only one is shown (data-hair on the svg) -->
-              <g class="wsd-hair-long" stroke="currentColor">
-                <path d="M116 240 C104 286 108 318 116 338 L188 338 C196 318 200 286 188 240 Z" fill="var(--d-hair)"/>
+              <!-- long hair, back sheet: falls behind her shoulders past the hips with wavy layered ends -->
+              <g class="wsd-hair-long">
+                <path class="wsd-hair" d="M112 234 C92 272 86 320 92 362 C96 398 90 424 76 446 C94 442 108 434 114 420 C114 438 106 456 94 470 C116 462 132 442 138 420 L168 420 C174 442 190 462 212 470 C200 456 192 438 192 420 C198 434 212 442 230 446 C216 424 210 398 214 362 C220 320 214 272 194 234 Z"/>
+                <path class="wsd-hair-line" d="M102 282 C94 320 96 362 106 392 M204 282 C212 320 210 362 200 392 M112 420 C108 436 102 450 92 460 M194 420 C198 436 204 450 214 460" stroke-width="2.4"/>
+                <path class="wsd-hair-shine" d="M98 300 C92 324 92 348 96 370 M208 300 C214 324 214 348 210 370" stroke-width="3"/>
               </g>
               <rect class="wsd-bottom" x="130" y="388" width="21" height="112" rx="9"/>
               <rect class="wsd-bottom wsd-bottom-b" x="157" y="388" width="21" height="112" rx="9"/>
               <rect class="wsd-stripe" x="130" y="482" width="21" height="7"/>
               <rect class="wsd-stripe" x="157" y="482" width="21" height="7"/>
-              <ellipse cx="140" cy="504" rx="18" ry="8.5" fill="#c8643f"/>
-              <ellipse cx="170" cy="504" rx="18" ry="8.5" fill="#d8764f"/>
-              <!-- linen tee + cardigan -->
-              <rect x="122" y="274" width="64" height="122" rx="24" fill="#fbf3e4"/>
-              <path class="wsd-top" d="M128 278 Q100 286 98 318 L102 388 Q115 397 130 390 L132 300 Z"/>
-              <path class="wsd-top-deep" d="M180 278 Q198 288 198 318 L194 388 Q184 395 174 390 L172 300 Z"/>
-              <circle cx="141" cy="314" r="3.4" fill="#e0b14a"/>
-              <circle cx="143" cy="338" r="3.4" fill="#e0b14a"/>
-              <circle cx="144" cy="362" r="3.4" fill="#e0b14a"/>
-              <!-- left arm at her side -->
-              <path class="wsd-top-stroke" d="M106 304 Q92 340 100 368" stroke-width="21" fill="none" stroke-linecap="round"/>
-              <circle class="wsd-skin" cx="101" cy="375" r="10"/>
+              <!-- black trainers with wet paint dripped over the toes: cream on the left, pink on the right -->
+              <g class="wsd-shoes">
+                <rect x="131" y="490" width="20" height="9" rx="3" fill="#f7f1e6"/>
+                <rect x="158" y="490" width="20" height="9" rx="3" fill="#f7f1e6"/>
+                <!-- left shoe -->
+                <path d="M117 507 Q116 495 131 492 L148 492 Q158 495 159 506 Q157 514 138 514 Q120 514 117 507 Z" fill="#16141a"/>
+                <path d="M121 508 Q139 513 156 507" fill="none" stroke="#3b3844" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M127 497 Q134 493 144 494" fill="none" stroke="#605c6b" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+                <path d="M126 495 Q134 490 145 493 Q148 497 145 502 Q143 498 140 499 Q141 505 138 509 Q136 503 134 499 Q131 503 129 500 Q128 504 125 506 Q123 500 126 495 Z" fill="#fbf3e4"/>
+                <ellipse cx="118" cy="513" rx="7" ry="2.4" fill="#fbf3e4"/>
+                <!-- right shoe -->
+                <path d="M161 507 Q162 495 176 492 L190 492 Q200 495 201 506 Q199 514 181 514 Q164 514 161 507 Z" fill="#16141a"/>
+                <path d="M165 508 Q182 513 198 507" fill="none" stroke="#3b3844" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M171 497 Q178 493 187 494" fill="none" stroke="#605c6b" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+                <path d="M169 495 Q177 490 188 493 Q191 498 188 503 Q186 499 183 500 Q184 507 181 511 Q179 504 177 499 Q174 503 172 500 Q170 504 167 507 Q165 500 169 495 Z" fill="#f7a1c4"/>
+                <ellipse cx="199" cy="513" rx="7" ry="2.4" fill="#f7a1c4"/>
+                <circle cx="161" cy="516" r="1.6" fill="#fbf3e4"/>
+                <circle cx="159" cy="518" r="1.1" fill="#f7a1c4"/>
+              </g>
+              <!-- roomy chunky-knit sweater: rolled collar, ribbed hem and cuffs, cable-knit down the front -->
+              <g class="wsd-sweater">
+                <path class="wsd-top" d="M124 282 Q124 268 140 264 L166 264 Q182 268 182 282 L190 388 Q188 398 176 398 L130 398 Q118 398 116 388 Z"/>
+                <path class="wsd-top-deep" d="M164 268 Q182 272 186 288 L192 386 Q188 396 174 396 L170 296 Z"/>
+                <path class="wsd-knit-dark" d="M124 286 L130 302 M134 282 L139 296 M142 280 L146 292 M170 280 L166 292 M176 282 L172 296" stroke-width="1.8" opacity=".7"/>
+                <!-- cable knit + stitch rows -->
+                <path class="wsd-knit-light" d="M144 298 L152 309 L160 298 M144 312 L152 323 L160 312 M144 326 L152 337 L160 326 M144 340 L152 351 L160 340 M144 354 L152 365 L160 354 M144 366 L152 375 L160 366" stroke-width="2.2"/>
+                <path class="wsd-knit-dark" d="M162 304 L168 312 L174 304 M162 320 L168 328 L174 320 M162 336 L168 344 L174 336 M162 352 L168 360 L174 352 M162 366 L168 372 L174 366" stroke-width="1.8" opacity=".8"/>
+                <path class="wsd-knit-dark" d="M128 306 L134 314 L140 306 M128 322 L134 330 L140 322 M128 338 L134 346 L140 338 M128 354 L134 362 L140 354 M128 368 L134 374 L140 368" stroke-width="1.8" opacity=".7"/>
+                <!-- ribbed hem -->
+                <path class="wsd-top-deep" d="M117 380 L189 380 L190 390 Q188 398 176 398 L130 398 Q118 398 116 390 Z"/>
+                <path class="wsd-knit-dark" d="M124 383 V397 M131 383 V398 M138 383 V398 M145 383 V398 M152 383 V398 M159 383 V398 M166 383 V398 M173 383 V398 M180 383 V397" stroke-width="1.6"/>
+                <!-- rolled crew collar -->
+                <path class="wsd-top-deep" d="M132 280 Q152 296 172 280 Q171 267 152 265 Q133 267 132 280 Z"/>
+                <ellipse cx="152" cy="273" rx="10.5" ry="4.4" class="wsd-collar-hole"/>
+                <path class="wsd-knit-light" d="M137 277 Q152 289 167 277" stroke-width="1.8"/>
+              </g>
+              <!-- left arm at her side: roomy sleeve bunched at the ribbed cuff -->
+              <path class="wsd-sweater-arm" d="M121 290 Q99 326 104 360" stroke-width="28" fill="none" stroke-linecap="round"/>
+              <path class="wsd-knit-dark" d="M90 330 Q110 320 124 316 M91 344 Q110 336 122 334" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".7"/>
+              <path class="wsd-top-deep-stroke" d="M102 360 L106 369" stroke-width="28" stroke-linecap="round"/>
+              <path class="wsd-knit-dark" d="M92 362 L116 366" stroke-width="1.6" stroke-linecap="round"/>
+              <circle class="wsd-skin" cx="106" cy="377" r="10.5"/>
               <!-- side braid: starts behind the head on her left and falls over the cardigan's shoulder -->
               <g class="wsd-hair-braid">
                 <circle class="wsd-hair" cx="124" cy="264" r="11.5"/>
@@ -275,6 +311,15 @@
                 <path class="wsd-hair" d="M181 240 C193 246 198 262 189 275 C187 278 183 277 181 275 C187 266 188 252 180 243 Z"/>
               </g>
               <path class="wsd-hair" d="M119 246 C118 212 146 202 166 210 C186 218 190 236 185 246 C170 231 140 227 119 246 Z"/>
+              <!-- long hair, front layer: soft curtain fringe parted off-centre and two glossy face-framing locks over the sweater -->
+              <g class="wsd-hair-long-front">
+                <path class="wsd-hair" d="M116 252 C112 224 130 200 155 200 C180 200 194 222 189 250 C185 236 178 226 167 222 C156 234 138 241 122 248 C120 249 118 250 116 252 Z"/>
+                <path class="wsd-hair" d="M120 240 C110 260 108 288 112 314 C116 338 112 358 102 378 C118 372 127 354 130 332 C132 310 128 290 134 270 C130 262 125 250 120 240 Z"/>
+                <path class="wsd-hair" d="M186 238 C198 258 200 286 196 312 C193 336 197 358 208 378 C192 374 181 356 178 334 C176 310 180 290 174 270 C177 260 181 248 186 238 Z"/>
+                <path class="wsd-hair-soft" d="M140 210 C152 204 168 206 178 216 C168 212 154 211 144 216 Z"/>
+                <path class="wsd-hair-shine" d="M127 224 C135 211 152 205 166 208" stroke-width="2.8"/>
+                <path class="wsd-hair-line" d="M134 276 C128 302 130 332 120 358 M180 276 C187 302 185 332 195 358" stroke-width="2.2"/>
+              </g>
               <!-- short pixie crop: fuller crown, cropped back with a nape wisp, textured swept fringe (stays above the brow) -->
               <g class="wsd-hair-pixie">
                 <path class="wsd-hair" d="M116 250 C109 229 121 200 152 197 C176 195 193 214 189 242 C187 246 184 245 183 240 C178 230 166 225 152 226 C137 227 124 236 120 251 Z"/>
@@ -400,9 +445,10 @@
 
             <!-- Danai's hand resting on Ash's head (drawn over Ash) -->
             <g class="ws-arm">
-              <path class="wsd-top-stroke" d="M184 296 Q240 300 294 310" stroke-width="22" fill="none" stroke-linecap="round"/>
-              <path class="wsd-top-deep-stroke" d="M184 296 Q240 300 294 310" stroke-width="17" fill="none" stroke-linecap="round"/>
-              <circle class="wsd-skin" cx="300" cy="310" r="11.5"/>
+              <path class="wsd-sweater-arm" d="M180 298 Q236 300 288 310" stroke-width="27" fill="none" stroke-linecap="round"/>
+              <path class="wsd-knit-dark" d="M190 311 Q238 313 280 320" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".7"/>
+              <path class="wsd-top-deep-stroke" d="M272 306 L280 308" stroke-width="29" stroke-linecap="round"/>
+              <circle class="wsd-skin" cx="302" cy="311" r="11.5"/>
             </g>
 
             <!-- little blue bowl mat on the floor -->
