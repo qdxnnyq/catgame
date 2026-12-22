@@ -2988,9 +2988,12 @@ export function createDiorama(canvas) {
   scene.background = new THREE.Color(0x2a1826);
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  const camBase = new THREE.Vector3(7.7, 9.3, 10.6);
-  const camTarget = new THREE.Vector3(0, 0.5, -0.35);
-  camera.position.copy(camBase);
+  // Camera rig: each room has a reference orbit spot (camRoom) around its framing centre (camHome);
+  // the live look-at point (camTarget) follows Danai wherever she goes, so the camera keeps her in view.
+  const camRoom = new THREE.Vector3(7.7, 9.3, 10.6);
+  const camHome = new THREE.Vector3(0, 0.5, -0.35);
+  const camTarget = camHome.clone();
+  camera.position.copy(camRoom);
   camera.lookAt(camTarget);
 
   // Orbit camera: the room can be dragged round to any side, tilted and zoomed.
@@ -3075,6 +3078,9 @@ export function createDiorama(canvas) {
   let danaiLook = null;          // [x, z] she turns to face while acting
   let danaiWalkPhase = 0;
   let danaiNextIdle = performance.now() + 1500;
+  let danaiRoamAt = performance.now() + 11000 + Math.random() * 6000;   // when she next fancies a wander to another room
+  let danaiLastExplicitAt = -1e9;      // last time the player asked Danai to do something (she holds off wandering for a bit)
+  const DANAI_ROOMS = ['living', 'kitchen', 'bedroom', 'bathroom'];
   let danaiLastIdle = '';
   let danaiOwned = () => false;
   const DANAI_BOUND = 4.1;
@@ -3170,13 +3176,12 @@ export function createDiorama(canvas) {
     else roomData = buildLiving(state, owned);
     roomHolder.add(roomData.group);
     applyPhase();
-    // camera per room
-    if (roomName === 'kitchen') { camBase.set(7.2, 9.0, 10.9); camTarget.set(0, 0.55, -0.5); }
-    else if (roomName === 'bedroom') { camBase.set(8.2, 9.4, 10.3); camTarget.set(0, 0.65, -0.7); }
-    else if (roomName === 'bathroom') { camBase.set(7.4, 9.1, 10.6); camTarget.set(0, 0.55, -0.45); }
-    else { camBase.set(7.7, 9.3, 10.6); camTarget.set(0, 0.5, -0.35); }
-    camera.position.copy(camBase);
-    camera.lookAt(camTarget);
+    // camera per room: framing centre + orbit reference spot. The camera glides over to the new
+    // room (no hard cut) and its look-at point keeps following Danai.
+    if (roomName === 'kitchen') { camRoom.set(7.2, 9.0, 10.9); camHome.set(0, 0.55, -0.5); }
+    else if (roomName === 'bedroom') { camRoom.set(8.2, 9.4, 10.3); camHome.set(0, 0.65, -0.7); }
+    else if (roomName === 'bathroom') { camRoom.set(7.4, 9.1, 10.6); camHome.set(0, 0.55, -0.45); }
+    else { camRoom.set(7.7, 9.3, 10.6); camHome.set(0, 0.5, -0.35); }
     // fresh starting spots in the new room
     const spots = {
       living: { cat: [0.15, 0.62], danai: [-2.5, 1.5] },
@@ -3208,6 +3213,7 @@ export function createDiorama(canvas) {
     destRing.visible = false;
     danaiTarget.set(spots.danai[0], 0, spots.danai[1]);
     danaiNextIdle = nowT + 900;
+    danaiRoamAt = nowT + 11000 + Math.random() * 9000;   // she settles in, does a few things here, then may wander on
     catPetLockUntil = 0; danceOn = false; danceHoldUntil = 0;
     // the new room's door is wide open as they step through, and swings shut behind them
     doorWalk = null;
@@ -3515,12 +3521,37 @@ export function createDiorama(canvas) {
   function startDanaiSeq(steps, explicit) {
     const list = steps.map(mkStep);
     if (!list.length) return;
+    cancelAutoTravel();                              // a chore or request takes priority over her own wander off
     const now = performance.now();
     danaiGo = null;                                  // a chore or a request overrides a click-to-walk
-    if (explicit) danceOn = false;                   // an errand stops the dancing for now
+    if (explicit) { danceOn = false; danaiLastExplicitAt = now; }   // an errand stops the dancing for now
     danaiAct = { steps: list, idx: 0, explicit: !!explicit };
     beginStep(now, true);
     danaiNextIdle = now + (explicit ? 6500 : 900);
+  }
+
+  /* Danai's own trips between rooms. If she set off for the blue door by herself and the player then
+     asks for something, the trip is called off where it stands (she turns back from the door). */
+  function cancelAutoTravel() {
+    if (!doorWalk || !doorWalk.auto) return;
+    doorWalk = null;
+    danai.group.visible = true;
+    danai.group.position.y = 0;
+    const dr = getDoor();
+    if (dr) dr.target = 0;
+    danaiRoamAt = performance.now() + 14000 + Math.random() * 8000;
+  }
+
+  /* Picks another room and walks Danai out through the blue door towards it. The app hears about
+     the new room through `api.onDanaiRoom(room)` the moment she is through, swaps the room in and
+     lets her step in from that room's door. Without a listener (e.g. headless tests) she stays put. */
+  function startAutoRoam(now) {
+    const from = currentRoom || 'living';
+    const choices = DANAI_ROOMS.filter((r) => r !== from);
+    if (!choices.length || typeof api.onDanaiRoom !== 'function') { danaiRoamAt = now + 12000; return; }
+    const to = choices[Math.floor(Math.random() * choices.length)];
+    danaiRoamAt = Infinity;                          // set again by setRoom once she has arrived
+    api.walkThroughDoor({ auto: true, to, onGone: () => { if (typeof api.onDanaiRoom === 'function') api.onDanaiRoom(to); } });
   }
 
   function beginStep(now, first) {
@@ -3786,6 +3817,7 @@ export function createDiorama(canvas) {
   let treatAnim = null;
 
   function tossTreat(x, z) {
+    cancelAutoTravel();
     const tx = clampNum(x, -BOUND, BOUND);
     const tz = clampNum(z, -BOUND, BOUND);
     treatAnim = {
@@ -3832,6 +3864,7 @@ export function createDiorama(canvas) {
     setToy(toyId) { applyToy(toyId); },
     onPick: null,
     onLitter: null,      // called with a small amount when Ash uses his litter tray on his own
+    onDanaiRoom: null,   // called with the room name when Danai walks out through the blue door on her own
 
     getAnchors() {
       if (!roomData) return [];
@@ -3920,6 +3953,7 @@ export function createDiorama(canvas) {
       if (on === catCarried) return true;
       if (on) {
         if (!roomData || !cat.group.visible || catPose === 'sleep' || chaseActive || catDoor || treatAnim) return false;
+        cancelAutoTravel();
         catCarried = true;
         catSeq++;
         catBiz = null; catCall = null; followDanai = false;
@@ -3965,21 +3999,25 @@ export function createDiorama(canvas) {
     walkThroughDoor(opts = {}) {
       const o = opts || {};
       if (!roomData || !danai.group.visible) { if (typeof o.onGone === 'function') o.onGone(); return; }
-      const withCat = !!o.cat && cat.group.visible && catPose !== 'sleep' && !catDoor;
+      const auto = !!o.auto;
+      if (!auto) cancelAutoTravel();
+      const withCat = !!o.cat && !auto && cat.group.visible && catPose !== 'sleep' && !catDoor;
       catSeq++;
       catPetLockUntil = 0; danceOn = false;
       danaiAct = null; danaiLook = null; danaiGo = null;
-      doorWalk = { stage: 'walk', t0: performance.now(), cat: withCat, onGone: typeof o.onGone === 'function' ? o.onGone : null, fired: false };
+      doorWalk = { stage: 'walk', t0: performance.now(), cat: withCat, onGone: typeof o.onGone === 'function' ? o.onGone : null, fired: false, auto, to: o.to || null };
       danaiTarget.set(DOOR_AT.x, 0, DOOR_AT.z);
       followDanai = withCat;
       if (withCat) { catBiz = null; catCall = null; catTarget.set(DOOR_AT.x + 0.66, 0, DOOR_AT.z + 0.2); setCatPose('walk'); }
-      setDanaiCaption('Danai is opening the blue door…', 5000);
+      if (!auto) { danaiLastExplicitAt = performance.now(); setDanaiCaption('Danai is opening the blue door…', 5000); }
     },
 
     /* Click-to-walk: Danai walks to the spot the player tapped (a ring marks it on the floor).
        Any chore, door trip or new tap replaces it. Returns true if she set off. */
     walkDanaiTo(x, z) {
       if (!roomData || !danai.group.visible || doorWalk || chaseActive) return false;
+      danaiLastExplicitAt = performance.now();
+      danaiRoamAt = Math.max(danaiRoamAt, performance.now() + 16000);
       const [sx, sz] = clampDanaiSpot(x, z);
       danaiAct = null; danaiLook = null;
       danaiGo = { x: sx, z: sz, t0: performance.now() };
@@ -4181,6 +4219,7 @@ export function createDiorama(canvas) {
     },
 
     chaseStart(toyId) {
+      cancelAutoTravel();
       chaseActive = true;
       catPetLockUntil = 0; danceOn = false;
       applyToy(toyId);
@@ -4306,12 +4345,24 @@ export function createDiorama(canvas) {
   }, { passive: false });
 
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    // Never let dt go backwards or jump: the follow-camera easing (1 - e^(-k·dt)) and every walk
+    // step depend on dt staying in [0, 0.05], even if the clock jumps (tab switch, fake timers).
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
     api.resize();
 
-    // camera: the room's own angle from setRoom, plus the user's orbit (drag / buttons / wheel) and a light pointer parallax
-    camOffset.copy(camBase).sub(camTarget);
+    // camera: always follows Danai. The look-at point eases towards her spot on the floor (clamped a
+    // little so the room stays framed nicely), while the room's own angle from setRoom, the user's
+    // orbit (drag / buttons / wheel) and a light pointer parallax sit on top of it.
+    {
+      const followX = clampNum(danai.group.position.x * 0.92, -2.5, 2.5);
+      const followZ = clampNum(danai.group.position.z * 0.92, -2.5, 2.5);
+      const followK = 1 - Math.exp(-dt * 3.4);
+      camTarget.x += (followX - camTarget.x) * followK;
+      camTarget.z += (followZ - camTarget.z) * followK;
+      camTarget.y += (camHome.y - camTarget.y) * followK;
+    }
+    camOffset.copy(camRoom).sub(camHome);
     const baseR = camOffset.length() || 1;
     const radius = baseR * view.zoom;
     const theta = Math.atan2(camOffset.x, camOffset.z) + view.yaw + pointer.x * 0.05;
@@ -4329,7 +4380,7 @@ export function createDiorama(canvas) {
     );
     // Belt-and-braces: whatever the room's camera target or zoom, the orbit camera never rises above the wall tops.
     camWant.y = Math.min(camWant.y, WALL_H - 0.15);
-    camera.position.lerp(camWant, 0.14);
+    camera.position.lerp(camWant, 1 - Math.exp(-dt * 7.5));
     camera.lookAt(camTarget);
 
     // the blue door: swings open or swings shut behind whoever went through it
@@ -4787,8 +4838,13 @@ export function createDiorama(canvas) {
           }
         }
       }
-    } else if (!chaseActive && !catCarried && roomData && !wantDance && now > danaiNextIdle) {
-      startIdleTask(now);
+    } else if (!chaseActive && !catCarried && !treatAnim && roomData && !wantDance) {
+      // When nothing is asked of her and the flat is quiet, Danai sometimes sets off to another room by herself.
+      if (now > danaiRoamAt && now - danaiLastExplicitAt > 7000 && !(vinylSpin > 0 && currentRoom === 'living')) {
+        startAutoRoam(now);
+      } else if (now > danaiNextIdle) {
+        startIdleTask(now);
+      }
     }
     const dStep = danaiAct ? danaiAct.steps[danaiAct.idx] : null;
     const dAct = dStep && dStep.phase === 'perform' ? dStep.name : '';

@@ -276,6 +276,38 @@ step('resize after canvas growth', () => {
   assert.equal(canvas.width, 1280 * ratio, 'renderer resized the backing store');
 });
 
+// 12. Danai's own wander between rooms: she walks through the blue door, the app hears about the
+// new room through onDanaiRoom and swaps the room in with her stepping in through its door.
+d.onDanaiRoom = (room) => { d.arrivedIn = room; d.setRoom(room, allFurniture(), { fromDoor: true, catHere: false }); };
+d.arrivedIn = null;
+step('own trip: living -> kitchen via onDanaiRoom', () => {
+  d.setRoom('living', allFurniture());
+  d.walkThroughDoor({ auto: true, to: 'kitchen', onGone: () => { if (typeof d.onDanaiRoom === 'function') d.onDanaiRoom('kitchen'); } });
+  flushRaf(140, 60);                       // one monotonic run: walk to the door, open it, step through, step in next door
+  assert.equal(d.arrivedIn, 'kitchen', 'Danai arrived in the kitchen');
+  flushRaf(30, 90);
+  assert.equal(d.isCatHere(), false, 'Ash stays in the room he was left in');
+});
+step('own trip from every other room', () => {
+  for (const room of ROOMS) {
+    d.arrivedIn = null;
+    d.setRoom(room, allFurniture());
+    const to = ROOMS[(ROOMS.indexOf(room) + 1) % ROOMS.length];
+    d.walkThroughDoor({ auto: true, to, onGone: () => d.onDanaiRoom(to) });
+    flushRaf(140, 60);
+    assert.equal(d.arrivedIn, to, `Danai arrived in ${to} from ${room}`);
+  }
+});
+step('player request cancels her own trip', () => {
+  d.setRoom('living', allFurniture());
+  let gone = false;
+  d.walkThroughDoor({ auto: true, to: 'bedroom', onGone: () => { gone = true; } });
+  flushRaf(5, 60);
+  d.danaiDo('pet'); flushRaf(40, 90);
+  assert.equal(gone, false, 'auto trip was called off');
+  assert.equal(d.isCatHere(), true, 'Ash is still here');
+});
+
 console.warn = origWarn;
 flushRaf(1);
 

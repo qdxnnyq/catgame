@@ -689,6 +689,8 @@ function initDiorama() {
   try {
     diorama = createDiorama(canvas);
     diorama.onLitter = (amt) => { try { ashUsedLitter(amt); } catch (e) { /* ignore */ } };
+    // Danai wanders between rooms on her own; the stage (and camera) follows her there.
+    diorama.onDanaiRoom = (id) => { try { autoFollowDanai(id); } catch (e) { /* ignore */ } };
   } catch (e) {
     console.warn('3D view could not start:', e);
     diorama = null;
@@ -2821,6 +2823,37 @@ function endMouseRound() {
 
 let roomWalkTimer = 0;
 let roomWalkGuard = 0;
+let autoFollowTimer = 0;
+
+/* Danai lives her own life across the flat: she finishes a chore, decides to go and do something in
+   another room, and walks out through the blue door. When she is through, the stage swaps to that
+   room (with the same soft fade as changing tabs) and the camera stays with her. Nothing is said
+   about Ash being left behind — he is simply shown in the room he is really in, as with the tabs. */
+function autoFollowDanai(id) {
+  if (!ROOMS[id] || id === currentRoom) return;
+  if (roomWalkTimer || roomWalkGuard) return;               // the player is already switching rooms
+  if (chase && chase.active) return;
+  currentRoom = id;
+  state.room = id;
+  if (state.carrying) state.catRoom = id;
+  document.querySelectorAll('.room-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.arg === id ? 'true' : 'false'));
+  saveState();
+  const stage = $('#stage');
+  const bub = $('#bubble'); if (bub) bub.classList.remove('show');
+  clearTimeout(autoFollowTimer);
+  sound('door');
+  if (stage) stage.classList.add('is-switching');
+  autoFollowTimer = setTimeout(() => {
+    autoFollowTimer = 0;
+    if (currentRoom !== id) { if (stage) stage.classList.remove('is-switching'); return; }
+    pendingDoorEnter = true;                                // Danai steps in through this room's blue door
+    pendingCatEnter = false;
+    renderStage();
+    if (stage) stage.classList.remove('is-switching');
+    sound('pop');
+    updateHUD();
+  }, 150);
+}
 
 /* Changing rooms (Danai moves; Ash stays where he is unless he is already here).
    The stage fades for a moment while Danai steps out through the blue door, then the new room
@@ -2831,6 +2864,7 @@ function switchRoom(id, after) {
   if (chase) endPlayRound({ silent: true });
   closeMiniGame();
   cancelTreatToss(true);
+  clearTimeout(autoFollowTimer); autoFollowTimer = 0;       // the player's choice wins over a follow swap in flight
   currentRoom = id;
   state.room = id;
   // a carried Ash comes along in Danai's arms; otherwise he stays in the room you left him in

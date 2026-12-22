@@ -2,6 +2,13 @@
 
 freecode reads this file before every change. Add anything it should always remember about this project.
 
+## Danai wanders the flat on her own + follow camera
+
+- Danai now changes rooms by herself: when nothing is asked of her for a while (`danaiRoamAt`, ~12–22 s, `danaiLastExplicitAt` quiet period 7 s) and she is free (`!doorWalk && !danaiAct.explicit && !chaseActive && !catCarried && !treatAnim && !wantDance`, and the vinyl is not playing in the living room), `startAutoRoam()` in `scene3d.js` picks another room from `DANAI_ROOMS`, and `api.walkThroughDoor({ auto: true, to, onGone })` walks her out through the blue door. When she is through, `api.onDanaiRoom(room)` fires; `app.js` (`autoFollowDanai`) swaps `currentRoom`/`state.room`, updates the room tabs and calls `renderStage()` with `pendingDoorEnter` so she steps in through the new room's door and keeps doing idle tasks there (`danaiTasks()` per room). Ash is only shown if `state.catRoom` is that room — no "left behind" bubble, no `roomsToday` quest credit for her own moves.
+- `cancelAutoTravel()` cancels an auto door trip in the `walk`/`open`/`through` stages whenever the player asks Danai for something (`startDanaiSeq`, `walkDanaiTo`, `walkThroughDoor` manual, `tossTreat`, `chaseStart`, `setCatCarried(true)`). `switchRoom()` clears `autoFollowTimer` so a player tab click beats a follow swap in progress.
+- Camera: `camRoom` (per-room reference orbit spot) + `camHome` (per-room framing centre) + `camTarget` (live look-at point that eases toward Danai's floor position, scaled 0.92, clamped ±2.5, using `camHome.y`). It glides to a new room (`camera.position.lerp`, no hard cut in `setRoom`). `setRoom` no longer copies the camera position.
+- The follow camera has no WebGL-free visual check in preview; verify 3D on a real browser and keep the smoke test green.
+
 ## GitHub backup from the live site
 
 - The Worker (`src/worker.js`) has a private backup route: `GET /api/status`, `POST /api/push`, and the unlisted page `public/backup.html` ("Back up to GitHub"). It copies the project to `qdxnnyq/catgame` (`main`) via the GitHub Git Data API using the `GITHUB_TOKEN` Worker secret (fine-grained token, **Contents: Read and write** on that repo; optional **Actions: Read** for the deploy status line). Declared in `wrangler.jsonc` → `secrets.required`.
