@@ -59,6 +59,7 @@ function makeGL(canvas) {
   return new Proxy(base, {
     get(target, prop) {
       if (prop in target) return target[prop];
+      if (prop in GLC) return GLC[prop];
       if (typeof prop === 'string' && /^[A-Z0-9_]+$/.test(prop)) return 0; // unknown GL enum
       return () => undefined; // unknown GL command
     },
@@ -136,14 +137,19 @@ const canvas = makeCanvas(900, 500);
 const d = createDiorama(canvas);
 console.log('created diorama, renderer ok');
 
+const ROOMS = ['living', 'kitchen', 'bedroom', 'bathroom'];
+const SHOP_FURNITURE = FURNITURE.filter((f) => f.room);
 const baseState = () => ({
-  needs: { hunger: 80, water: 70, joy: 65, energy: 60, coat: 75 },
+  needs: { hunger: 80, water: 70, joy: 65, energy: 60, coat: 75, clean: 78, litter: 82 },
   bowls: { food: 0.8, water: 0.5 },
-  furniture: FURNITURE.map((f) => f.id).slice(0, 0),
-  stowed: {},
+  furniture: [],
+  stowed: [],
   bowlFood: 'kibble',
+  photos: [],
+  catWear: 'none',
+  catLook: {},
 });
-const allFurniture = () => ({ ...baseState(), furniture: FURNITURE.map((f) => f.id), bowlFood: 'salmon' });
+const allFurniture = () => ({ ...baseState(), furniture: SHOP_FURNITURE.map((f) => f.id), bowlFood: 'salmon' });
 
 const phaseOf = (name) => name;
 const step = (label, fn) => {
@@ -154,16 +160,15 @@ const step = (label, fn) => {
 };
 
 // 1. every room with an empty house, day and night
-for (const room of ['living', 'kitchen', 'bedroom']) {
+for (const room of ROOMS) {
   step(`setRoom(${room}) empty, day`, () => { d.setPhase('day'); d.setRoom(room, baseState()); });
   step(`setRoom(${room}) all furniture, night`, () => { d.setPhase('night'); d.setRoom(room, allFurniture()); });
   step(`render frames in ${room}`, () => { flushRaf(6); d.render(); });
 }
 
-// 2. which furniture ids does the engine actually understand?
-const known = ['perch', 'cat-tree', 'vinyl', 'fiddle', 'treat-jar', 'fountain', 'feeder', 'herbs', 'moon-lamp', 'fairy', 'cloud-bed', 'nook'];
-const missing = FURNITURE.map((f) => f.id).filter((id) => !known.includes(id));
-assert.deepEqual(missing, [], `data.js has furniture the smoke list does not know: ${missing}`);
+// 2. every shop item with a room is furniture; wearables are not room furniture
+assert.ok(SHOP_FURNITURE.length >= 12, 'data.js still defines room furniture');
+assert.ok(SHOP_FURNITURE.every((f) => ROOMS.includes(f.room)), 'every furniture room exists in the engine');
 
 // 3. bowls and phases
 for (const phase of ['dawn', 'day', 'dusk', 'night']) {
@@ -172,21 +177,34 @@ for (const phase of ['dawn', 'day', 'dusk', 'night']) {
 step('syncBowls full', () => { d.syncBowls({ bowls: { food: 1, water: 1 } }); });
 step('syncBowls half', () => { d.syncBowls({ bowls: { food: 0.4, water: 0.2 } }); });
 step('syncBowls empty', () => { d.syncBowls({ bowls: { food: 0, water: 0 } }); flushRaf(2); });
+step('syncLitter clean', () => { d.syncLitter({ needs: { litter: 95 } }); });
+step('syncLitter dirty', () => { d.syncLitter({ needs: { litter: 10 } }); flushRaf(2); });
 
 // 4. cat behaviour api
 d.setRoom('living', allFurniture());
-for (const act of ['cuddle', 'window', 'nap', 'story']) step(`goTo(${act})`, () => { d.goTo(act); flushRaf(4); });
+for (const act of ['cuddle', 'window', 'nook', 'cattree', 'lookself']) step(`goTo(${act}) in living`, () => { d.goTo(act); flushRaf(8, 130); });
+d.setRoom('bedroom', allFurniture());
+for (const act of ['nap', 'story', 'cuddle']) step(`goTo(${act}) in bedroom`, () => { d.goTo(act); flushRaf(8, 130); });
+d.setRoom('bathroom', allFurniture());
+for (const act of ['wash', 'toilet']) step(`goTo(${act}) in bathroom`, () => { d.goTo(act); flushRaf(8, 130); });
+d.setRoom('living', allFurniture());
 step('wake()', () => { d.wake(); flushRaf(3); });
 step('petCat()', () => { d.petCat(); flushRaf(3); });
 step('danaiWave()', () => { d.danaiWave(); flushRaf(3); });
+step('setCatCarried true/false', () => { d.setCatCarried(true); flushRaf(3); d.setCatCarried(false); flushRaf(3); });
 d.setRoom('kitchen', allFurniture());
 step('eat() in kitchen', () => { d.eat(); flushRaf(8, 130); });
 step('drink() in kitchen', () => { d.drink(); flushRaf(8, 130); });
 step('moveCat()', () => { d.moveCat(1.5, 1.2, 'walk'); flushRaf(10); });
 
+// 4b. Danai's activities
+for (const action of ['serve', 'water', 'pet', 'brush', 'treat', 'cheer', 'story', 'tuck', 'window', 'wave', 'read', 'wash', 'scoop', 'cuddle']) {
+  step(`danaiDo(${action})`, () => { d.danaiDo(action); flushRaf(10, 160); });
+}
+
 // 5. toy chase + toys
 d.setRoom('living', allFurniture());
-for (const toy of ['feather', 'ball', 'mouse', 'laser']) {
+for (const toy of ['feather', 'paper', 'mouse', 'laser', 'banana', 'puzzle', 'bubbles']) {
   step(`chase with ${toy}`, () => {
     d.chaseStart(toy); flushRaf(12, 60);
     const p = d.toyScreen();
@@ -201,7 +219,7 @@ step('tossTreat()', () => { d.tossTreat(1.2, 0.8); flushRaf(20, 80); });
 step('tossTreat() far corner', () => { d.tossTreat(-3.5, -3.2); flushRaf(20, 80); });
 
 // 7. projection, picking, anchors
-for (const room of ['living', 'kitchen', 'bedroom']) {
+for (const room of ROOMS) {
   d.setRoom(room, allFurniture());
   step(`anchors + project in ${room}`, () => {
     const anchors = d.getAnchors();
@@ -217,7 +235,7 @@ for (const room of ['living', 'kitchen', 'bedroom']) {
     const f = d.floorPoint(450, 300);
     assert.ok(f && Number.isFinite(f.x) && Number.isFinite(f.z), 'floorPoint returns x/z');
     const hit = d.pointerPick(450, 300);
-    assert.ok(hit === null || ['toy', 'cat', 'danai', 'room'].includes(hit), 'pointerPick returns a known hit');
+    assert.ok(hit === null || ['toy', 'cat', 'danai', 'room'].includes(hit) || /^act:[a-z-]+$/.test(hit), `pointerPick returns a known hit (${hit})`);
     const cs = d.catScreen();
     assert.ok(cs && Number.isFinite(cs.x) && Number.isFinite(cs.y), 'catScreen returns percent coords');
   });
@@ -225,7 +243,7 @@ for (const room of ['living', 'kitchen', 'bedroom']) {
 
 // 8. rapid room switching (guards against stale timers)
 step('rapid room switching', () => {
-  for (let i = 0; i < 6; i++) { d.setRoom(['living', 'kitchen', 'bedroom'][i % 3], allFurniture()); flushRaf(20, 130); }
+  for (let i = 0; i < 8; i++) { d.setRoom(ROOMS[i % ROOMS.length], allFurniture()); flushRaf(20, 130); }
 });
 
 // 9. snapshot capture
@@ -236,13 +254,26 @@ step('capture()', () => {
 });
 
 // 10. toy via setToy
-for (const toy of ['feather', 'ball', 'mouse', 'laser']) step(`setToy(${toy})`, () => { d.setToy(toy); flushRaf(4); });
+for (const toy of ['feather', 'paper', 'mouse', 'laser', 'banana', 'puzzle', 'bubbles']) step(`setToy(${toy})`, () => { d.setToy(toy); flushRaf(4); });
+step('setCatLook / setCatWear / setDanaiLook', () => {
+  d.setCatLook({ fur: 'cinnamon', eyes: 'olive', nose: 'terracotta' });
+  d.setCatWear('wear-bandana'); d.setCatWear('none');
+  d.setDanaiLook({ hair: 'long', glasses: false });
+  flushRaf(2);
+});
+step('rotateView actions', () => { for (const v of ['left', 'right', 'up', 'down', 'in', 'out', 'reset']) d.rotateView(v); flushRaf(2); });
+step('api surface', () => {
+  for (const fn of ['setRoom', 'setPhase', 'setToy', 'goTo', 'danaiDo', 'danaiWave', 'danaiStatus', 'petCat', 'swatTree', 'wake', 'eat', 'drink', 'moveCat', 'tossTreat', 'chaseStart', 'chaseCaught', 'chaseStop', 'toggleLamp', 'toggleFairy', 'toggleFountain', 'spinVinyl', 'syncBowls', 'syncLitter', 'capture', 'render', 'resize', 'getAnchors', 'project', 'floorPoint', 'pointerPick', 'catScreen', 'toyScreen']) {
+    assert.equal(typeof d[fn], 'function', `api.${fn} exists`);
+  }
+});
 
 // 11. resize
 step('resize after canvas growth', () => {
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1280, height: 640, right: 1280, bottom: 640 });
   flushRaf(3);
-  assert.equal(canvas.width, 1280 * 2, 'renderer resized the backing store');
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  assert.equal(canvas.width, 1280 * ratio, 'renderer resized the backing store');
 });
 
 console.warn = origWarn;

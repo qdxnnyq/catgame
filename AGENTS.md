@@ -2,6 +2,12 @@
 
 freecode reads this file before every change. Add anything it should always remember about this project.
 
+## GitHub backup from the live site
+
+- The Worker (`src/worker.js`) has a private backup route: `GET /api/status`, `POST /api/push`, and the unlisted page `public/backup.html` ("Back up to GitHub"). It copies the project to `qdxnnyq/catgame` (`main`) via the GitHub Git Data API using the `GITHUB_TOKEN` Worker secret (fine-grained token, **Contents: Read and write** on that repo; optional **Actions: Read** for the deploy status line). Declared in `wrangler.jsonc` → `secrets.required`.
+- The push mirrors the project files: everything in `public/` (except `backup.html`) plus the files embedded in `src/repo-bundle.js` (src/, scripts/, .github/, README.md, AGENTS.md, .gitignore, wrangler.jsonc). Files in the repo that are not in that set are removed by the mirror. `backup.html` is never pushed.
+- **After changing any non-public file (or adding/removing files in `public/`), run `node scripts/bundle-repo.mjs` before publishing**, otherwise the backup pushes the old sources. Preview has no outbound network, so the GitHub push can only be verified on the published site.
+
 ## Danai's Cat House — always remember
 
 - The cat is **always named Ash** (`CAT_NAME` in `public/js/data.js`). No renaming, no name entry UI. Never display the reference photos from `uploads/` in the game; they are only a modelling reference. Never delete `uploads/*.webp`.

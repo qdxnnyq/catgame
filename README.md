@@ -61,6 +61,16 @@ uploads/           reference photos of Ash (local only, git-ignored, never shown
 
 Make sure the repository is **Public** so friends can open the link.
 
+### Back up to GitHub from the live site (one button)
+
+The published Worker has an unlisted backup page: **`/backup.html`**.
+
+1. On GitHub create a **fine-grained personal access token** limited to the repository `qdxnnyq/catgame` with **Contents: Read and write** (optionally **Actions: Read-only** to show the Pages deploy status).
+2. Save it as the Worker secret `GITHUB_TOKEN` in Project Secrets (never in a file or in chat).
+3. Publish the site, open `/backup.html` and tap **Back up to GitHub**. It commits the whole project to `main`; the included workflow then deploys GitHub Pages.
+
+The token stays on the server. Before publishing after code changes, run `node scripts/bundle-repo.mjs` so the embedded source files are current.
+
 ### Cloudflare Workers (optional)
 
 ```bash
